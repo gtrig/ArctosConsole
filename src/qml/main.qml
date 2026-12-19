@@ -12,6 +12,11 @@ Window {
     color: "#1a1b26"
     title: "ArctosConsole"
 
+    // On compositors with wl-layer-shell (Hyprland/niri/sway) the window becomes
+    // a real layer surface anchored to the top edge; on Mutter the layer-shell
+    // settings are simply ignored and it behaves as a normal frameless tool window.
+    // Configured from C++ (see LayerShellQt::Window::get in main.cpp).
+
     SessionManager { id: sessions }
 
     ColumnLayout {

@@ -7,6 +7,18 @@ set(CMAKE_AUTOMOC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick)
 
+find_library(LayerShellQtInterface NAMES LayerShellQtInterface
+    HINTS /usr/lib/x86_64-linux-gnu
+    DOC "layer-shell-qt interface library")
+if(NOT LayerShellQtInterface)
+    find_file(LayerShellQtInterface libLayerShellQtInterface.so.6
+        HINTS /usr/lib/x86_64-linux-gnu
+        DOC "layer-shell-qt interface library (versioned)")
+endif()
+if(NOT LayerShellQtInterface)
+    message(FATAL_ERROR "libLayerShellQtInterface not found (qml6-module-org-kde-layershell)")
+endif()
+
 qt_add_executable(arctosconsole
     src/main.cpp
     src/Pty.cpp
@@ -24,6 +36,7 @@ target_link_libraries(arctosconsole PRIVATE
     Qt6::Quick
     vterm
     util
+    ${LayerShellQtInterface}
 )
 
 add_compile_definitions(_GNU_SOURCE)

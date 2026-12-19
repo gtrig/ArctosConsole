@@ -8,6 +8,7 @@
 #include <QLocalSocket>
 #include <QQuickWindow>
 
+#include "LayerShellQt.h"
 #include "SessionManager.h"
 #include "TerminalView.h"
 #include "VTermBridge.h"
@@ -46,6 +47,13 @@ int main(int argc, char *argv[])
             window->setPosition(QPoint(screen->geometry().center().x() - window->width() / 2,
                                      screen->geometry().top()));
         }
+        // On layer-shell compositors (Hyprland/niri/sway) this makes the window
+        // a real layer surface; elsewhere the calls are harmless no-ops.
+        auto *ls = LayerShellQt::Window::get(window);
+        ls->setAnchors(LayerShellQt::Window::AnchorTop);
+        ls->setLayer(LayerShellQt::Window::LayerBackground);
+        ls->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+        ls->setScope(QStringLiteral("arctosconsole"));
     }
 
     // Listen for toggle commands from `arctosconsole toggle`. A previous
