@@ -1,21 +1,51 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QQuickWindow>
 
-#include "VTermBridge.h"
 #include "TerminalView.h"
+#include "VTermBridge.h"
 
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
+    app.setApplicationName(QStringLiteral("arctosconsole"));
+
+    // Toggle mode: talk to a running instance and exit.
+    if (argc > 1 && QString::fromLocal8Bit(argv[1]) == QLatin1String("toggle")) {
+        QLocalSocket sock;
+        sock.connectToServer(QStringLiteral("arctosconsole"));
+        if (sock.waitForConnected(300)) {
+            sock.write("toggle\n");
+            sock.flush();
+            return 0;
+        }
+        // Not running yet: fall through and start normally.
+    }
 
     qmlRegisterType<VTermBridge>("ArctosConsole", 1, 0, "VTermBridge");
     qmlRegisterType<TerminalView>("ArctosConsole", 1, 0, "TerminalView");
 
     QQmlApplicationEngine engine;
-    engine.addImportPath(qApp->applicationDirPath());
     engine.load(QUrl(QStringLiteral("qrc:/qml/main.qml")));
     if (engine.rootObjects().isEmpty())
         return -1;
+
+    // Listen for toggle commands from `arctosconsole toggle`.
+    QLocalServer server;
+    server.listen(QStringLiteral("arctosconsole"));
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    QObject::connect(&server, &QLocalServer::newConnection, [&server, window]() {
+        QLocalSocket *conn = server.nextPendingConnection();
+        if (!conn)
+            return;
+        conn->waitForReadyRead(100);
+        const QByteArray cmd = conn->readLine();
+        if (cmd.contains("toggle") && window)
+            window->setVisible(!window->isVisible());
+        conn->deleteLater();
+    });
 
     return app.exec();
 }
