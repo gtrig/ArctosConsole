@@ -56,9 +56,10 @@ int main(int argc, char *argv[])
         ls->setScope(QStringLiteral("arctosconsole"));
     }
 
-    // Listen for toggle commands from `arctosconsole toggle`. A previous
-    // instance may still hold the abstract socket briefly; retry until it clears.
+    // Listen for toggle commands from `arctosconsole toggle`. A stale socket
+    // file left by a crashed instance can block listen; remove it once, then retry.
     QLocalServer server;
+    QLocalServer::removeServer(QStringLiteral("arctosconsole"));
     bool listening = false;
     for (int attempt = 0; attempt < 10 && !listening; ++attempt) {
         listening = server.listen(QStringLiteral("arctosconsole"));
@@ -73,8 +74,11 @@ int main(int argc, char *argv[])
             return;
         conn->waitForReadyRead(100);
         const QByteArray cmd = conn->readLine();
-        if (cmd.contains("toggle") && window)
-            window->setVisible(!window->isVisible());
+        if (cmd.contains("toggle") && window) {
+            const bool wasVisible = window->isVisible();
+            window->setVisible(!wasVisible);
+            qDebug() << "toggle: was" << wasVisible << "now" << window->isVisible();
+        }
         conn->deleteLater();
     });
 

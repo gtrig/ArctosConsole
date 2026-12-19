@@ -8,7 +8,7 @@ Window {
     width: 900
     height: 0
     property int targetHeight: 520
-    visible: true
+    visible: false
     color: "#1a1b26"
     title: "ArctosConsole"
 
@@ -107,7 +107,16 @@ Window {
         onFinished: root.visible = false
     }
 
-    onActiveChanged: if (!active && visible && !hideAnim.running) hideAnim.start()
+    property bool wasActive: false
+    // Hide only when the window truly loses focus after having been active;
+    // a window that shows without ever becoming active (common on Wayland when
+    // focus follows another surface) must not be hidden by its own animation.
+    onActiveChanged: {
+        if (active)
+            wasActive = true;
+        else if (wasActive && visible && !hideAnim.running)
+            hideAnim.start();
+    }
     onVisibilityChanged: if (visible) dropAnim.start()
     Component.onCompleted: dropAnim.start()
 }
