@@ -1,0 +1,36 @@
+# ArctosConsole
+
+Yakuake-style drop-down terminal for Ubuntu (Wayland-native).
+
+## Build
+
+```sh
+cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -G Ninja
+cmake --build build
+```
+
+Requires `libvterm-dev` (libvterm 0.3.3) and Qt 6 (Core, Gui, Quick).
+
+## Usage
+
+- `arctosconsole` — start the daemon (hidden window, listens for toggles).
+- `arctosconsole toggle` — show/hide the drop-down. If no daemon is running,
+  this starts one and shows the window.
+
+## Hotkey
+
+Bind a compositor shortcut to `arctosconsole toggle`, e.g. F12:
+
+- GNOME: Settings → Keyboard → Shortcuts → Custom Shortcuts, command
+  `arctosconsole toggle`, key `F12`.
+- Hyprland: `bind = F12, togglespecialwindow, class: arctosconsole` (or
+  `execo` the toggle command).
+- niri: `bind = F12 { arctosconsole toggle }` inside `input`/`output` layer context.
+
+## Architecture
+
+- `VTermBridge` wraps libvterm; PTY input feeds it, screen cells feed `TerminalView`.
+- `Pty` forks a shell via forkpty; `SessionManager` owns tabs.
+- Toggle client talks to the daemon over a `QLocalServer` named `arctosconsole`.
+- Callback structs passed to libvterm must outlive the constructor that
+  registers them — libvterm stores the pointer (see `VTermBridge` ctor).
