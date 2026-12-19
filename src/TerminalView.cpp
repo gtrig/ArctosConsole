@@ -72,7 +72,7 @@ void TerminalView::paint(QPainter *painter)
 
     // Keep the vterm geometry in sync with the drawable area.
     if (rows != m_bridge->rows() || cols != m_bridge->cols())
-        vterm_set_size(m_bridge->vterm(), rows, cols);
+        m_bridge->resize(rows, cols);
 
     const int total = m_bridge->totalLines();
     int firstLine = total - rows - m_bridge->scrollOffset();

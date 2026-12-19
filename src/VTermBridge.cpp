@@ -50,6 +50,14 @@ void VTermBridge::start()
     m_pty->start();
 }
 
+void VTermBridge::resize(int rows, int cols)
+{
+    // Resize both the vterm screen and the pty winsize; the ioctl sends
+    // SIGWINCH to the shell so bash redraws its prompt after the screen reset.
+    vterm_set_size(m_vt, rows, cols);
+    m_pty->resize(rows, cols);
+}
+
 void VTermBridge::feed(const char *data, int len)
 {
     vterm_input_write(m_vt, data, size_t(len));

@@ -43,6 +43,8 @@ public:
     int totalLines() const;
     int cursorLine() const;
 
+    void resize(int rows, int cols);
+
     Q_INVOKABLE void start();
     Q_INVOKABLE void sendKey(int key, int mods);
     Q_INVOKABLE void writeText(const QString &text);
