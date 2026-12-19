@@ -10,7 +10,9 @@ VTermBridge::VTermBridge(QObject *parent)
     vterm_set_utf8(m_vt, true);
     m_state = vterm_obtain_state(m_vt);
     m_screen = vterm_obtain_screen(m_vt);
-    VTermScreenCallbacks screenCb {};
+    // The callback structs must outlive the constructor: libvterm keeps
+    // the pointer, so they cannot be stack locals here.
+    static VTermScreenCallbacks screenCb {};
     screenCb.sb_pushline = &VTermBridge::sbPush;
     screenCb.sb_popline = &VTermBridge::sbPop;
     screenCb.sb_clear = &VTermBridge::sbClear;
@@ -18,7 +20,7 @@ VTermBridge::VTermBridge(QObject *parent)
     vterm_screen_enable_reflow(m_screen, true);
     vterm_screen_reset(m_screen, 1);
 
-    VTermStateCallbacks stateCb {};
+    static VTermStateCallbacks stateCb {};
     stateCb.settermprop = &VTermBridge::stateSetTermProp;
     vterm_state_set_callbacks(m_state, &stateCb, this);
 
