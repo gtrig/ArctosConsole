@@ -21,6 +21,7 @@ endif()
 
 qt_add_executable(arctosconsole
     src/main.cpp
+    src/Controls.cpp
     src/Pty.cpp
     src/SessionManager.cpp
     src/Settings.cpp
@@ -29,7 +30,9 @@ qt_add_executable(arctosconsole
 )
 
 set_source_files_properties(src/qml/main.qml PROPERTIES QT_RESOURCE_ALIAS "qml/main.qml")
-qt_add_resources(arctosconsole qml FILES src/qml/main.qml src/qml/settings.qml)
+set_source_files_properties(src/qml/settings.qml PROPERTIES QT_RESOURCE_ALIAS "qml/settings.qml")
+set_source_files_properties(src/qml/widget.qml PROPERTIES QT_RESOURCE_ALIAS "qml/widget.qml")
+qt_add_resources(arctosconsole qml FILES src/qml/main.qml src/qml/settings.qml src/qml/widget.qml)
 
 target_link_libraries(arctosconsole PRIVATE
     Qt6::Core

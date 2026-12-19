@@ -5,9 +5,11 @@ import ArctosConsole 1.0
 
 Window {
     id: root
-    width: 900
+    width: Screen.width
     height: 0
-    property int targetHeight: 520
+    property int targetHeight: settings.drawerSizeMode === "fixed"
+        ? settings.drawerFixedHeight
+        : Math.round(Screen.height * settings.drawerPercentHeight / 100)
     property bool settingsOpen: false
     visible: false
     color: "#1a1b26"
@@ -24,22 +26,58 @@ Window {
         anchors.fill: parent
         spacing: 0
 
+        StackLayout {
+            currentIndex: sessions.currentIndex
+            Repeater {
+                model: sessions.sessions
+                delegate: Item {
+                    required property var modelData
+                    width: parent.width
+                    height: parent.height
+
+                    TerminalView {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        width: parent.width - 6
+                        height: parent.height
+                        bridge: modelData.bridge
+                        font.family: settings.fontFamily
+                        font.pixelSize: settings.fontPixelSize
+                        focus: true
+                        Keys.onPressed: (event) => modelData.bridge.sendKey(event.key, event.modifiers)
+                    }
+
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: 4
+                        radius: 2
+                        color: "#313244"
+                        visible: modelData.bridge.totalLines > modelData.bridge.rows
+                        height: parent.height * (modelData.bridge.rows / Math.max(1, modelData.bridge.totalLines))
+                    }
+                }
+            }
+        }
+
         RowLayout {
-            height: 28
-            spacing: 2
+            height: 34
+            spacing: 6
 
             Repeater {
                 model: sessions.sessions
                 delegate: Rectangle {
                     required property var modelData
-                    width: 110
-                    height: 24
+                    width: 120
+                    height: 28
                     radius: 4
                     color: modelData.index === sessions.currentIndex ? "#313244" : "#2a2b3c"
+
                     Text {
                         anchors.centerIn: parent
                         text: modelData.title || "Tab"
-                        color: "#c0caf5"
+                        color: modelData.index === sessions.currentIndex ? "#c0caf5" : "#a9b1d0"
                         font.pixelSize: 11
                     }
                     MouseArea {
@@ -49,18 +87,48 @@ Window {
                 }
             }
 
-            Text {
-                text: "+"
-                color: "#c0caf5"
-                font.pixelSize: 16
-                MouseArea { anchors.fill: parent; onClicked: sessions.addSession() }
+            Item { Layout.fillWidth: true }
+
+            Rectangle {
+                width: 36
+                height: 28
+                radius: 4
+                color: areaAdd.pressed ? "#414357" : areaAdd.containsMouse ? "#313244" : "transparent"
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "+"
+                    color: "#c0caf5"
+                    font.pixelSize: 15
+                }
+                MouseArea {
+                    id: areaAdd
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: sessions.addSession()
+                }
             }
 
-            Text {
-                text: "Settings"
-                color: "#c0caf5"
-                font.pixelSize: 11
-                MouseArea { anchors.fill: parent; onClicked: root.settingsOpen = true }
+            Rectangle {
+                width: 76
+                height: 28
+                radius: 4
+                color: areaSettings.pressed ? "#414357" : areaSettings.containsMouse ? "#313244" : "transparent"
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "Settings"
+                    color: "#c0caf5"
+                    font.pixelSize: 11
+                }
+                MouseArea {
+                    id: areaSettings
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: controls.openSettings()
+                }
             }
         }
 
@@ -103,12 +171,12 @@ Window {
     Loader {
         id: settingsLoader
         anchors.fill: parent
-        active: root.settingsOpen
+        active: controls.settingsOpen
         source: "qrc:/qml/settings.qml"
         z: 10
         onLoaded: {
             item.sessions = sessions;
-            item.onClose = () => root.settingsOpen = false;
+            item.onClose = () => controls.closeSettings();
         }
     }
 
