@@ -1,6 +1,7 @@
 #include "Pty.h"
 
 #include <QSocketNotifier>
+#include <QSettings>
 #include <QDebug>
 
 #include <cstdlib>
@@ -25,11 +26,16 @@ bool Pty::start()
     if (m_fd >= 0)
         return true;
 
-    QByteArray shellData = qEnvironmentVariable("SHELL").toUtf8();
-    // dash (/bin/sh) does not redraw its prompt after a resize, so prefer bash/zsh
-    // when available; they redraw on SIGWINCH.
-    if (shellData.isEmpty() && access("/bin/bash", R_OK) == 0)
-        shellData = "/bin/bash";
+    QByteArray shellData = QSettings(QStringLiteral("ArctosWebLabs"), QStringLiteral("arctosconsole"))
+                              .value(QStringLiteral("shell"))
+                              .toString()
+                              .toUtf8();
+    // Prefer zsh/bash over plain sh: dash does not redraw its prompt after a resize,
+    // while bash/zsh redraw on SIGWINCH. Fall back to whatever $SHELL names.
+    if (shellData.isEmpty()) {
+        shellData = access("/bin/zsh", R_OK) == 0 ? QByteArray("/bin/zsh")
+                                                : QByteArray("/bin/bash");
+    }
     const char *shell = shellData.isEmpty() ? "/bin/sh" : shellData.constData();
 
     struct winsize ws {};

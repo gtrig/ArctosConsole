@@ -14,6 +14,7 @@ class TerminalView : public QQuickPaintedItem {
     Q_OBJECT
     Q_PROPERTY(VTermBridge *bridge READ bridge WRITE setBridge)
     Q_PROPERTY(QFont font READ font WRITE setFont)
+    Q_PROPERTY(QColor background READ background WRITE setBackground)
     Q_PROPERTY(int scrollOffset READ scrollOffset WRITE setScrollOffset NOTIFY scrollOffsetChanged)
 public:
     explicit TerminalView(QQuickItem *parent = nullptr);
@@ -27,6 +28,9 @@ public:
     QFont font() const { return m_font; }
     void setFont(const QFont &font);
 
+    QColor background() const { return m_background; }
+    void setBackground(const QColor &color);
+
     int scrollOffset() const;
     void setScrollOffset(int offset);
 
@@ -36,4 +40,5 @@ signals:
 private:
     VTermBridge *m_bridge = nullptr;
     QFont m_font{QStringLiteral("Monospace")};
+    QColor m_background{26, 27, 38};
 };

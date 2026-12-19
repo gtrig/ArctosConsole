@@ -128,7 +128,7 @@ int main(int argc, char *argv[])
         auto grab = [](QQuickWindow *win, const QString &name) {
             win->grabWindow().save(QStringLiteral("/tmp/opencode/%1.png").arg(name));
         };
-        QTimer::singleShot(1500, [&]() {
+        QTimer::singleShot(2500, [&]() {
             controls.toggleDrawer();
             QTimer::singleShot(400, [&]() {
                 grab(window, QStringLiteral("shot-drawer"));

@@ -28,6 +28,12 @@ void TerminalView::setFont(const QFont &font)
     update();
 }
 
+void TerminalView::setBackground(const QColor &color)
+{
+    m_background = color;
+    update();
+}
+
 int TerminalView::scrollOffset() const
 {
     return m_bridge ? m_bridge->scrollOffset() : 0;
@@ -70,6 +76,8 @@ void TerminalView::paint(QPainter *painter)
     if (rows <= 0 || cols <= 0)
         return;
 
+    const bool opaqueBg = m_background.alpha() == 255;
+
     // Keep the vterm geometry in sync with the drawable area.
     if (rows != m_bridge->rows() || cols != m_bridge->cols())
         m_bridge->resize(rows, cols);
@@ -82,13 +90,15 @@ void TerminalView::paint(QPainter *painter)
         const int line = firstLine + r;
         const QRectF rect(0, r * cellH, width(), cellH);
         if (line >= total) {
-            painter->fillRect(rect, QColor(26, 27, 38));
+            if (opaqueBg)
+                painter->fillRect(rect, m_background);
             continue;
         }
         for (int c = 0; c < cols; ++c) {
             const Cell cc = m_bridge->cell(line, c);
             const QRectF cellRect(c * cellW, r * cellH, cellW, cellH);
-            painter->fillRect(cellRect, cc.bg);
+            if (opaqueBg)
+                painter->fillRect(cellRect, cc.bg);
             if (!cc.text.isEmpty()) {
                 painter->setPen(cc.fg);
                 painter->drawText(cellRect, Qt::AlignCenter, cc.text);

@@ -26,10 +26,12 @@ VTermBridge::VTermBridge(QObject *parent)
     // (e.g. DEC 2004 bracketed paste) through the callback struct, which
     // emptied the screen; titles are parsed from the raw pty bytes instead.
 
-    VTermColor fg, bg;
+    const QSettings cfg(QStringLiteral("ArctosWebLabs"), QStringLiteral("arctosconsole"));
+    const QColor bg = cfg.value(QStringLiteral("background"), QColor(26, 27, 38)).value<QColor>();
+    VTermColor fg, vtBg;
     vterm_color_rgb(&fg, 255, 255, 255);
-    vterm_color_rgb(&bg, 0, 0, 0);
-    vterm_state_set_default_colors(m_state, &fg, &bg);
+    vterm_color_rgb(&vtBg, bg.red(), bg.green(), bg.blue());
+    vterm_state_set_default_colors(m_state, &fg, &vtBg);
 
     m_pty = new Pty(this);
     m_historyCap = QSettings(QStringLiteral("ArctosWebLabs"), QStringLiteral("arctosconsole"))
@@ -251,7 +253,11 @@ int VTermBridge::sbClear(void *user)
 QColor VTermBridge::colorOf(const VTermColor &c) const
 {
     if (c.type & VTERM_COLOR_DEFAULT_MASK)
-        return (c.type & VTERM_COLOR_DEFAULT_FG) ? QColor(255, 255, 255) : QColor(0, 0, 0);
+        return (c.type & VTERM_COLOR_DEFAULT_FG)
+            ? QColor(255, 255, 255)
+            : QSettings(QStringLiteral("ArctosWebLabs"), QStringLiteral("arctosconsole"))
+                  .value(QStringLiteral("background"), QColor(26, 27, 38))
+                  .value<QColor>();
     VTermColor col = c;
     vterm_state_convert_color_to_rgb(m_state, &col);
     if (VTERM_COLOR_IS_INDEXED(&col)) {

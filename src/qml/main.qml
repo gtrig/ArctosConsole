@@ -12,8 +12,23 @@ Window {
         : Math.round(Screen.height * settings.drawerPercentHeight / 100)
     property bool settingsOpen: false
     visible: false
-    color: "#1a1b26"
+    color: settings.backgroundMode === "image" ? "#000000" : settings.background
     title: "ArctosConsole"
+    opacity: settings.backgroundMode === "image" ? settings.backgroundOpacity / 100 : 1
+
+    // Background layer: solid color, or an image when background mode is "image".
+    Rectangle {
+        anchors.fill: parent
+        color: settings.background
+        visible: settings.backgroundMode !== "image"
+    }
+    Image {
+        anchors.fill: parent
+        source: settings.backgroundImage
+        fillMode: Image.PreserveAspectCrop
+        visible: settings.backgroundMode === "image" && settings.backgroundImage !== ""
+        opacity: settings.backgroundOpacity / 100
+    }
 
     // On compositors with wl-layer-shell (Hyprland/niri/sway) the window becomes
     // a real layer surface anchored to the top edge; on Mutter the layer-shell
@@ -41,6 +56,7 @@ Window {
                         width: parent.width - 6
                         height: parent.height
                         bridge: modelData.bridge
+                        background: settings.backgroundMode === "image" ? "transparent" : settings.background
                         font.family: settings.fontFamily
                         font.pixelSize: settings.fontPixelSize
                         focus: true
@@ -128,41 +144,6 @@ Window {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: controls.openSettings()
-                }
-            }
-        }
-
-        StackLayout {
-            currentIndex: sessions.currentIndex
-            Repeater {
-                model: sessions.sessions
-                delegate: Item {
-                    required property var modelData
-                    width: parent.width
-                    height: parent.height
-
-                    TerminalView {
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        width: parent.width - 6
-                        height: parent.height
-                        bridge: modelData.bridge
-                        font.family: settings.fontFamily
-                        font.pixelSize: settings.fontPixelSize
-                        focus: true
-                        Keys.onPressed: (event) => modelData.bridge.sendKey(event.key, event.modifiers)
-                    }
-
-                    Rectangle {
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: 4
-                        radius: 2
-                        color: "#313244"
-                        visible: modelData.bridge.totalLines > modelData.bridge.rows
-                        height: parent.height * (modelData.bridge.rows / Math.max(1, modelData.bridge.totalLines))
-                    }
                 }
             }
         }
