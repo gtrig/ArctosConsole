@@ -37,7 +37,8 @@ Rectangle {
             Text {
                 text: "Font"
                 color: "#c0caf5"
-                Layout.preferredWidth: 100
+                Layout.preferredWidth: 130
+                horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
             }
             ComboBox {
@@ -59,7 +60,8 @@ Rectangle {
             Text {
                 text: "Font size"
                 color: "#c0caf5"
-                Layout.preferredWidth: 100
+                Layout.preferredWidth: 130
+                horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
             }
             SpinBox {
@@ -86,7 +88,8 @@ Rectangle {
             Text {
                 text: "History lines"
                 color: "#c0caf5"
-                Layout.preferredWidth: 100
+                Layout.preferredWidth: 130
+                horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
             }
             SpinBox {
@@ -110,7 +113,8 @@ Rectangle {
             Text {
                 text: "Shell"
                 color: "#c0caf5"
-                Layout.preferredWidth: 100
+                Layout.preferredWidth: 130
+                horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
             }
             ComboBox {
@@ -132,7 +136,8 @@ Rectangle {
             Text {
                 text: "Drawer size"
                 color: "#c0caf5"
-                Layout.preferredWidth: 100
+                Layout.preferredWidth: 130
+                horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
             }
             ComboBox {
@@ -151,6 +156,13 @@ Rectangle {
                 value: settings.drawerFixedHeight
                 onValueModified: settings.drawerFixedHeight = value
             }
+            Text {
+                text: "px"
+                color: "#565f89"
+                font.pixelSize: 11
+                Layout.preferredWidth: 28
+                verticalAlignment: Text.AlignVCenter
+            }
             SpinBox {
                 from: 10
                 to: 100
@@ -158,6 +170,13 @@ Rectangle {
                 Layout.minimumHeight: 34
                 value: settings.drawerPercentHeight
                 onValueModified: settings.drawerPercentHeight = value
+            }
+            Text {
+                text: "%"
+                color: "#565f89"
+                font.pixelSize: 11
+                Layout.preferredWidth: 28
+                verticalAlignment: Text.AlignVCenter
             }
         }
 
@@ -168,7 +187,8 @@ Rectangle {
             Text {
                 text: "Background"
                 color: "#c0caf5"
-                Layout.preferredWidth: 100
+                Layout.preferredWidth: 130
+                horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
             }
             ComboBox {
@@ -191,7 +211,7 @@ Rectangle {
                 Layout.preferredHeight: 34
                 radius: 4
                 color: "#28344a"
-                border.color: "#313244"
+                border.color: settings.background === "#28344a" ? "#c0caf5" : "#313244"
                 border.width: 1
                 MouseArea {
                     anchors.fill: parent
@@ -204,7 +224,7 @@ Rectangle {
                 Layout.preferredHeight: 34
                 radius: 4
                 color: "#1a1b26"
-                border.color: "#313244"
+                border.color: settings.background === "#1a1b26" ? "#c0caf5" : "#313244"
                 border.width: 1
                 MouseArea {
                     anchors.fill: parent
@@ -221,7 +241,8 @@ Rectangle {
             Text {
                 text: "Background image"
                 color: "#c0caf5"
-                Layout.preferredWidth: 100
+                Layout.preferredWidth: 130
+                horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
             }
             TextField {
@@ -241,20 +262,23 @@ Rectangle {
             Text {
                 text: "Background opacity"
                 color: "#c0caf5"
-                Layout.preferredWidth: 100
+                Layout.preferredWidth: 130
+                horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
             }
             Slider {
+                id: opacitySlider
                 Layout.fillWidth: true
+                Layout.preferredHeight: 24
                 from: 0
                 to: 100
                 value: settings.backgroundOpacity
                 onMoved: settings.backgroundOpacity = value
             }
             Text {
-                text: Math.round(value) + "%"
+                text: Math.round(opacitySlider.value) + "%"
                 color: "#7aa2f7"
-                Layout.preferredWidth: 40
+                Layout.preferredWidth: 44
             }
         }
 

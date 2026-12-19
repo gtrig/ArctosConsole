@@ -23,12 +23,13 @@ Window {
             anchors.centerIn: parent
             spacing: 4
 
-            // Each button is a 40x30 hit target with a hover highlight.
+            // Each button is a 40x30 hit target with a hover highlight and a tooltip.
             Rectangle {
                 width: 40
                 height: 30
                 radius: 6
                 color: areaToggle.pressed ? "#414357" : areaToggle.containsMouse ? "#313244" : "transparent"
+                tooltip: "Toggle drawer"
 
                 Text {
                     anchors.centerIn: parent
@@ -50,6 +51,7 @@ Window {
                 height: 30
                 radius: 6
                 color: areaSettings2.pressed ? "#414357" : areaSettings2.containsMouse ? "#313244" : "transparent"
+                tooltip: "Open settings"
 
                 Text {
                     anchors.centerIn: parent
@@ -71,6 +73,7 @@ Window {
                 height: 30
                 radius: 6
                 color: areaQuit.pressed ? "#414357" : areaQuit.containsMouse ? "#313244" : "transparent"
+                tooltip: "Quit"
 
                 Text {
                     anchors.centerIn: parent

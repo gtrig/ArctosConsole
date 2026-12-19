@@ -1,4 +1,4 @@
-#include <QGuiApplication>
+#include <QApplication>
 #include <QPoint>
 #include <QScreen>
 #include <QWindow>
@@ -9,6 +9,8 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QQuickWindow>
+#include <QSystemTrayIcon>
+#include <QMenu>
 
 #include "Controls.h"
 #include "LayerShellQt.h"
@@ -19,7 +21,7 @@
 
 int main(int argc, char *argv[])
 {
-    QGuiApplication app(argc, argv);
+    QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("arctosconsole"));
 
     // Toggle mode: talk to a running instance and exit.
@@ -73,30 +75,21 @@ int main(int argc, char *argv[])
         ls->setScope(QStringLiteral("arctosconsole"));
     }
 
-    // Persistent widget window pinned to the top-right corner.
-    QQuickWindow *widgetWindow = nullptr;
-    auto placeWidget = [](QWindow *win) {
-        if (auto screen = QGuiApplication::primaryScreen())
-            win->setPosition(QPoint(screen->geometry().right() - win->width() - 8,
-                                      screen->geometry().top() + 4));
-    };
-
-    QQmlComponent widgetComp(&engine);
-    widgetComp.loadUrl(QUrl(QStringLiteral("qrc:/qml/widget.qml")));
-    if (!widgetComp.isReady())
-        qWarning() << "widget.qml:" << widgetComp.errorString();
-    else if (auto widget = qobject_cast<QQuickWindow *>(widgetComp.create())) {
-        widgetWindow = widget;
-        controls.setWidget(widget);
-        widget->setPosition(QPoint(0, 0)); // replaced by the placement below
-        placeWidget(widget);
-        // Position set before mapping is often ignored by compositors;
-        // reapply once the window is actually on screen (same trick as the drawer).
-        widget->connect(widget, &QQuickWindow::beforeRendering, [widget, placeWidget]() {
-            placeWidget(widget);
-        });
-        widget->setVisible(true);
-    }
+    // Tray icon replaces the old widget.qml window: the popup proved unreliable
+    // for key focus on Wayland compositors, and the indicator menu drives the same
+    // Controls slots the widget buttons used.
+    auto tray = new QSystemTrayIcon(&controls);
+    QIcon icon = QIcon::fromTheme(QStringLiteral("utilities-terminal"));
+    if (icon.isNull())
+        icon = QIcon::fromTheme(QStringLiteral("org.gnome.Terminal"));
+    tray->setIcon(icon);
+    tray->setToolTip(QStringLiteral("ArctosConsole"));
+    auto *menu = new QMenu;
+    menu->addAction(QStringLiteral("Toggle drawer"), &controls, &Controls::toggleDrawer);
+    menu->addAction(QStringLiteral("Settings"), &controls, &Controls::openSettings);
+    menu->addAction(QStringLiteral("Quit"), &controls, &Controls::quit);
+    tray->setContextMenu(menu);
+    tray->show();
 
     // Listen for toggle commands from `arctosconsole toggle`. A stale socket
     // file left by a crashed instance can block listen; remove it once, then retry.

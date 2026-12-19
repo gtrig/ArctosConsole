@@ -50,7 +50,7 @@ public:
     void resize(int rows, int cols);
 
     Q_INVOKABLE void start();
-    Q_INVOKABLE void sendKey(int key, int mods);
+    Q_INVOKABLE void sendKey(int key, int mods, const QString &text = QString());
     Q_INVOKABLE void writeText(const QString &text);
 
     VTerm *vterm() const { return m_vt; }

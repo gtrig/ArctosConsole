@@ -269,7 +269,7 @@ QColor VTermBridge::colorOf(const VTermColor &c) const
     return QColor(col.rgb.red, col.rgb.green, col.rgb.blue);
 }
 
-void VTermBridge::sendKey(int key, int mods)
+void VTermBridge::sendKey(int key, int mods, const QString &text)
 {
     QString seq;
     switch (key) {
@@ -284,9 +284,17 @@ void VTermBridge::sendKey(int key, int mods)
     default: break;
     }
     if (seq.isEmpty()) {
-        const QChar ch(key);
-        if (ch.isPrint())
-            seq = QString(ch);
+        // The event text is authoritative: it already accounts for shift and
+        // caps-lock (QChar(key) alone would always yield the uppercase symbol).
+        if (!text.isEmpty())
+            seq = text;
+        else {
+            QChar ch(key);
+            if (ch.isLetter() && !(mods & Qt::ShiftModifier))
+                ch = ch.toLower();
+            if (ch.isPrint())
+                seq = QString(ch);
+        }
     }
     if (mods & Qt::ControlModifier && key >= Qt::Key_A && key <= Qt::Key_Z) {
         const char c = char(key - Qt::Key_A + 1);

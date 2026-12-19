@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick Widgets)
 
 find_library(LayerShellQtInterface NAMES LayerShellQtInterface
     HINTS /usr/lib/x86_64-linux-gnu
@@ -31,13 +31,13 @@ qt_add_executable(arctosconsole
 
 set_source_files_properties(src/qml/main.qml PROPERTIES QT_RESOURCE_ALIAS "qml/main.qml")
 set_source_files_properties(src/qml/settings.qml PROPERTIES QT_RESOURCE_ALIAS "qml/settings.qml")
-set_source_files_properties(src/qml/widget.qml PROPERTIES QT_RESOURCE_ALIAS "qml/widget.qml")
-qt_add_resources(arctosconsole qml FILES src/qml/main.qml src/qml/settings.qml src/qml/widget.qml)
+qt_add_resources(arctosconsole qml FILES src/qml/main.qml src/qml/settings.qml)
 
 target_link_libraries(arctosconsole PRIVATE
     Qt6::Core
     Qt6::Gui
     Qt6::Quick
+    Qt6::Widgets
     vterm
     util
     ${LayerShellQtInterface}

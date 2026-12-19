@@ -34,6 +34,13 @@ QString SessionManager::currentTitle() const
     return m_bridges.at(qBound(0, m_current, m_bridges.size() - 1))->title();
 }
 
+VTermBridge *SessionManager::bridgeAt(int index) const
+{
+    if (index < 0 || index >= m_bridges.size())
+        return nullptr;
+    return m_bridges.at(index);
+}
+
 void SessionManager::setCurrentIndex(int index)
 {
     m_current = qBound(0, index, qMax(0, m_bridges.size() - 1));

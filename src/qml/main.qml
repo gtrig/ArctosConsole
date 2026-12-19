@@ -63,7 +63,7 @@ Window {
                         font.family: settings.fontFamily
                         font.pixelSize: settings.fontPixelSize
                         focus: true
-                        Keys.onPressed: (event) => modelData.bridge.sendKey(event.key, event.modifiers)
+                        Keys.onPressed: (event) => modelData.bridge.sendKey(event.key, event.modifiers, event.text)
                     }
 
                     Rectangle {
@@ -81,7 +81,7 @@ Window {
         }
 
         RowLayout {
-            height: 34
+            height: 40
             spacing: 6
 
             Repeater {

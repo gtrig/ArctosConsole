@@ -22,6 +22,7 @@ public:
 
     Q_INVOKABLE void addSession();
     Q_INVOKABLE void closeSession(int index);
+    Q_INVOKABLE VTermBridge *bridgeAt(int index) const;
 
 signals:
     void sessionsChanged();
