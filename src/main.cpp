@@ -3,6 +3,7 @@
 #include <QScreen>
 #include <QWindow>
 #include <QQmlApplicationEngine>
+#include <QThread>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QQuickWindow>
@@ -47,9 +48,17 @@ int main(int argc, char *argv[])
         }
     }
 
-    // Listen for toggle commands from `arctosconsole toggle`.
+    // Listen for toggle commands from `arctosconsole toggle`. A previous
+    // instance may still hold the abstract socket briefly; retry until it clears.
     QLocalServer server;
-    server.listen(QStringLiteral("arctosconsole"));
+    bool listening = false;
+    for (int attempt = 0; attempt < 10 && !listening; ++attempt) {
+        listening = server.listen(QStringLiteral("arctosconsole"));
+        if (!listening)
+            QThread::msleep(100);
+    }
+    if (!listening)
+        fprintf(stderr, "toggle server not listening: %s\n", qPrintable(server.errorString()));;
     QObject::connect(&server, &QLocalServer::newConnection, [&server, window]() {
         QLocalSocket *conn = server.nextPendingConnection();
         if (!conn)
