@@ -14,7 +14,8 @@ qt_add_executable(arctosconsole
     src/TerminalView.cpp
 )
 
-qt_add_resources(arctosconsole qml.qrc)
+set_source_files_properties(src/qml/main.qml PROPERTIES QT_RESOURCE_ALIAS "qml/main.qml")
+qt_add_resources(arctosconsole qml FILES src/qml/main.qml)
 
 target_link_libraries(arctosconsole PRIVATE
     Qt6::Core
