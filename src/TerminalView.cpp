@@ -20,12 +20,18 @@ void TerminalView::setBridge(VTermBridge *bridge)
     update();
 }
 
+void TerminalView::setFont(const QFont &font)
+{
+    m_font = font;
+    update();
+}
+
 void TerminalView::paint(QPainter *painter)
 {
     if (!m_bridge)
         return;
 
-    const QFontMetricsF fm(font());
+    const QFontMetricsF fm(m_font);
     const qreal cellW = fm.horizontalAdvance(QLatin1Char('0'));
     const qreal cellH = fm.height();
     if (cellW <= 0 || cellH <= 0)

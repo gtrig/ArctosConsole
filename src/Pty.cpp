@@ -24,9 +24,8 @@ bool Pty::start()
     if (m_fd >= 0)
         return true;
 
-    const char *shell = qEnvironmentVariable("SHELL");
-    if (!shell || !*shell)
-        shell = "/bin/sh";
+    const QByteArray shellData = qEnvironmentVariable("SHELL").toUtf8();
+    const char *shell = shellData.isEmpty() ? "/bin/sh" : shellData.constData();
 
     struct winsize ws {};
     ws.ws_row = 24;
