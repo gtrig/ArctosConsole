@@ -89,8 +89,10 @@ void TerminalView::paint(QPainter *painter)
             const Cell cc = m_bridge->cell(line, c);
             const QRectF cellRect(c * cellW, r * cellH, cellW, cellH);
             painter->fillRect(cellRect, cc.bg);
-            if (!cc.text.isEmpty())
+            if (!cc.text.isEmpty()) {
+                painter->setPen(cc.fg);
                 painter->drawText(cellRect, Qt::AlignCenter, cc.text);
+            }
         }
     }
 

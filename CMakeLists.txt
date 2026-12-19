@@ -23,12 +23,13 @@ qt_add_executable(arctosconsole
     src/main.cpp
     src/Pty.cpp
     src/SessionManager.cpp
+    src/Settings.cpp
     src/VTermBridge.cpp
     src/TerminalView.cpp
 )
 
 set_source_files_properties(src/qml/main.qml PROPERTIES QT_RESOURCE_ALIAS "qml/main.qml")
-qt_add_resources(arctosconsole qml FILES src/qml/main.qml)
+qt_add_resources(arctosconsole qml FILES src/qml/main.qml src/qml/settings.qml)
 
 target_link_libraries(arctosconsole PRIVATE
     Qt6::Core

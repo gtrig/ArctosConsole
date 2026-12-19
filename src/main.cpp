@@ -3,6 +3,7 @@
 #include <QScreen>
 #include <QWindow>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include <QThread>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -10,6 +11,7 @@
 
 #include "LayerShellQt.h"
 #include "SessionManager.h"
+#include "Settings.h"
 #include "TerminalView.h"
 #include "VTermBridge.h"
 
@@ -34,7 +36,9 @@ int main(int argc, char *argv[])
     qmlRegisterType<TerminalView>("ArctosConsole", 1, 0, "TerminalView");
     qmlRegisterType<SessionManager>("ArctosConsole", 1, 0, "SessionManager");
 
+    Settings settings;
     QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("settings"), &settings);
     engine.load(QUrl(QStringLiteral("qrc:/qml/main.qml")));
     if (engine.rootObjects().isEmpty())
         return -1;

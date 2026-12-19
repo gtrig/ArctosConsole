@@ -8,6 +8,7 @@ Window {
     width: 900
     height: 0
     property int targetHeight: 520
+    property bool settingsOpen: false
     visible: false
     color: "#1a1b26"
     title: "ArctosConsole"
@@ -54,6 +55,13 @@ Window {
                 font.pixelSize: 16
                 MouseArea { anchors.fill: parent; onClicked: sessions.addSession() }
             }
+
+            Text {
+                text: "Settings"
+                color: "#c0caf5"
+                font.pixelSize: 11
+                MouseArea { anchors.fill: parent; onClicked: root.settingsOpen = true }
+            }
         }
 
         StackLayout {
@@ -71,8 +79,8 @@ Window {
                         width: parent.width - 6
                         height: parent.height
                         bridge: modelData.bridge
-                        font.family: "Monospace"
-                        font.pixelSize: 14
+                        font.family: settings.fontFamily
+                        font.pixelSize: settings.fontPixelSize
                         focus: true
                         Keys.onPressed: (event) => modelData.bridge.sendKey(event.key, event.modifiers)
                     }
@@ -89,6 +97,18 @@ Window {
                     }
                 }
             }
+        }
+    }
+
+    Loader {
+        id: settingsLoader
+        anchors.fill: parent
+        active: root.settingsOpen
+        source: "qrc:/qml/settings.qml"
+        z: 10
+        onLoaded: {
+            item.sessions = sessions;
+            item.onClose = () => root.settingsOpen = false;
         }
     }
 

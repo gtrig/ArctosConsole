@@ -78,7 +78,6 @@ void Pty::readReady()
     char buf[4096];
     const ssize_t n = ::read(m_fd, buf, sizeof(buf));
     if (n > 0) {
-        qDebug() << "pty read" << n << "bytes";
         emit dataReady(QByteArray(buf, size_t(n)));
     } else if (n == 0)
         emit exited();

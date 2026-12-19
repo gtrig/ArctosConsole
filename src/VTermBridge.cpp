@@ -2,6 +2,7 @@
 #include "Pty.h"
 
 #include <QColor>
+#include <QSettings>
 
 VTermBridge::VTermBridge(QObject *parent)
     : QObject(parent)
@@ -20,9 +21,10 @@ VTermBridge::VTermBridge(QObject *parent)
     vterm_screen_enable_reflow(m_screen, true);
     vterm_screen_reset(m_screen, 1);
 
-    static VTermStateCallbacks stateCb {};
-    stateCb.settermprop = &VTermBridge::stateSetTermProp;
-    vterm_state_set_callbacks(m_state, &stateCb, this);
+    // NOTE: no VTermStateCallbacks registration. Registering them makes
+    // libvterm defer its own handling of the escape sequences bash emits
+    // (e.g. DEC 2004 bracketed paste) through the callback struct, which
+    // emptied the screen; titles are parsed from the raw pty bytes instead.
 
     VTermColor fg, bg;
     vterm_color_rgb(&fg, 255, 255, 255);
@@ -30,6 +32,9 @@ VTermBridge::VTermBridge(QObject *parent)
     vterm_state_set_default_colors(m_state, &fg, &bg);
 
     m_pty = new Pty(this);
+    m_historyCap = QSettings(QStringLiteral("ArctosWebLabs"), QStringLiteral("arctosconsole"))
+                         .value(QStringLiteral("historyLines"), 1000)
+                         .toInt();
     connect(m_pty, &Pty::dataReady, this, [this](const QByteArray &data) {
         feed(data.constData(), data.size());
     });
@@ -60,6 +65,7 @@ void VTermBridge::resize(int rows, int cols)
 
 void VTermBridge::feed(const char *data, int len)
 {
+    scanTitle(data, size_t(len));
     vterm_input_write(m_vt, data, size_t(len));
     drainOutput();
     m_scrollOffset = qBound(0, m_scrollOffset, qMax(0, totalLines() - rows()));
@@ -79,12 +85,43 @@ void VTermBridge::drainOutput()
         m_pty->write(buf, int(n));
 }
 
-int VTermBridge::stateSetTermProp(VTermProp prop, VTermValue *val, void *user)
+// Scan raw pty bytes for OSC title sequences (ESC ] 0;title BEL or ESC ] 0;title ESC \)
+// and update m_title. Runs before vterm_input_write so the bytes are still intact.
+void VTermBridge::scanTitle(const char *data, size_t len)
 {
-    auto *self = static_cast<VTermBridge *>(user);
-    if (prop == VTERM_PROP_TITLE && val->string.str)
-        self->m_title = QString::fromUtf8(val->string.str, val->string.len);
-    return 1;
+    for (size_t i = 0; i < len; ++i) {
+        const char c = data[i];
+        switch (m_scanState) {
+        case ScanText:
+            if (c == '\x1b')
+                m_scanState = ScanEsc;
+            break;
+        case ScanEsc:
+            m_scanState = (c == ']') ? ScanOsc : ScanText;
+            break;
+        case ScanOsc:
+            if (c == ';')
+                m_scanState = ScanTitle;
+            else if (c >= '0' && c <= '9') {}
+            else
+                m_scanState = ScanText;
+            break;
+        case ScanTitle:
+            if (c == '\a') {
+                m_scanState = ScanText;
+                m_title = QString::fromUtf8(m_scanBuf);
+                emit titleChanged();
+            } else if (c == '\x1b') {
+                m_scanState = ScanTitleEnd;
+            } else if (m_scanBuf.size() < 256) {
+                m_scanBuf.append(c);
+            }
+            break;
+        case ScanTitleEnd:
+            m_scanState = ScanText;
+            break;
+        }
+    }
 }
 
 int VTermBridge::rows() const
@@ -128,7 +165,7 @@ Cell VTermBridge::cell(int row, int col) const
     vterm_screen_get_cell(m_screen, {row - m_history.size(), col}, &c);
 
     Cell out;
-    out.text = QString::fromUcs4(c.chars, 1);
+    out.text = c.chars[0] ? QString::fromUcs4(c.chars, 1) : QString();
     out.fg = colorOf(c.fg);
     out.bg = colorOf(c.bg);
     return out;
@@ -156,6 +193,12 @@ void VTermBridge::setScrollOffset(int offset)
     const int max = qMax(0, totalLines() - rows());
     m_scrollOffset = qBound(0, offset, max);
     emit scrollChanged();
+}
+
+void VTermBridge::setHistoryLines(int lines)
+{
+    m_historyCap = qMax(1, lines);
+    emit historyLinesChanged();
 }
 
 int VTermBridge::sbPush(int cols, const VTermScreenCell *cells, void *user)

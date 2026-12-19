@@ -24,6 +24,7 @@ class VTermBridge : public QObject {
     Q_PROPERTY(int cursorCol READ cursorCol NOTIFY cursorChanged)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(int totalLines READ totalLines NOTIFY geometryChanged)
+    Q_PROPERTY(int historyLines READ historyLines WRITE setHistoryLines NOTIFY historyLinesChanged)
     Q_PROPERTY(int scrollOffset READ scrollOffset WRITE setScrollOffset NOTIFY scrollChanged)
 public:
     explicit VTermBridge(QObject *parent = nullptr);
@@ -43,6 +44,9 @@ public:
     int totalLines() const;
     int cursorLine() const;
 
+    int historyLines() const { return m_historyCap; }
+    void setHistoryLines(int lines);
+
     void resize(int rows, int cols);
 
     Q_INVOKABLE void start();
@@ -56,14 +60,16 @@ signals:
     void cursorChanged();
     void titleChanged();
     void scrollChanged();
+    void historyLinesChanged();
 
 private:
     void feed(const char *data, int len);
     void drainOutput();
+    void scanTitle(const char *data, size_t len);
     void setCursorVisible(bool visible);
 
+    enum ScanState { ScanText, ScanEsc, ScanOsc, ScanTitle, ScanTitleEnd };
     QColor colorOf(const VTermColor &c) const;
-    static int stateSetTermProp(VTermProp prop, VTermValue *val, void *user);
     static int sbPush(int cols, const VTermScreenCell *cells, void *user);
     static int sbPop(int cols, VTermScreenCell *cells, void *user);
     static int sbClear(void *user);
@@ -74,6 +80,8 @@ private:
     Pty *m_pty = nullptr;
     bool m_cursorVisible = true;
     QString m_title;
+    QByteArray m_scanBuf;
+    ScanState m_scanState = ScanText;
     int m_scrollOffset = 0;
     QVector<QVector<Cell>> m_history;
     int m_historyCap = 1000;
