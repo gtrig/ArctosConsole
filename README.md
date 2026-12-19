@@ -9,7 +9,10 @@ cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -G Ninja
 cmake --build build
 ```
 
-Requires `libvterm-dev` (libvterm 0.3.3) and Qt 6 (Core, Gui, Quick).
+Requires `libvterm-dev` (libvterm 0.3.3), Qt 6 (Core, Gui, Quick), and
+`qml6-module-org-kde-layershell` (provides the layer-shell interface library).
+On compositors without wl-layer-shell (e.g. GNOME/Mutter) the layer-shell
+settings are ignored and the window behaves as a normal frameless tool window.
 
 ## Usage
 
