@@ -10,7 +10,11 @@ VTermBridge::VTermBridge(QObject *parent)
     vterm_set_utf8(m_vt, true);
     m_state = vterm_obtain_state(m_vt);
     m_screen = vterm_obtain_screen(m_vt);
-    vterm_screen_set_callbacks(m_screen, nullptr, this);
+    VTermScreenCallbacks screenCb {};
+    screenCb.sb_pushline = &VTermBridge::sbPush;
+    screenCb.sb_popline = &VTermBridge::sbPop;
+    screenCb.sb_clear = &VTermBridge::sbClear;
+    vterm_screen_set_callbacks(m_screen, &screenCb, this);
     vterm_screen_enable_reflow(m_screen, true);
     vterm_screen_reset(m_screen, 1);
 
@@ -48,8 +52,10 @@ void VTermBridge::feed(const char *data, int len)
 {
     vterm_input_write(m_vt, data, size_t(len));
     drainOutput();
+    m_scrollOffset = qBound(0, m_scrollOffset, qMax(0, totalLines() - rows()));
     emit geometryChanged();
     emit cursorChanged();
+    emit scrollChanged();
 }
 
 void VTermBridge::drainOutput()
@@ -103,14 +109,90 @@ int VTermBridge::cursorCol() const
 
 Cell VTermBridge::cell(int row, int col) const
 {
+    if (row < m_history.size()) {
+        const QVector<Cell> &line = m_history.at(row);
+        return (col >= 0 && col < line.size()) ? line.at(col) : Cell();
+    }
+
     VTermScreenCell c {};
-    vterm_screen_get_cell(m_screen, {row, col}, &c);
+    vterm_screen_get_cell(m_screen, {row - m_history.size(), col}, &c);
 
     Cell out;
     out.text = QString::fromUcs4(c.chars, 1);
     out.fg = colorOf(c.fg);
     out.bg = colorOf(c.bg);
     return out;
+}
+
+int VTermBridge::totalLines() const
+{
+    int r, c;
+    vterm_get_size(m_vt, &r, &c);
+    return m_history.size() + r;
+}
+
+int VTermBridge::cursorLine() const
+{
+    return m_history.size() + cursorRow();
+}
+
+int VTermBridge::scrollOffset() const
+{
+    return m_scrollOffset;
+}
+
+void VTermBridge::setScrollOffset(int offset)
+{
+    const int max = qMax(0, totalLines() - rows());
+    m_scrollOffset = qBound(0, offset, max);
+    emit scrollChanged();
+}
+
+int VTermBridge::sbPush(int cols, const VTermScreenCell *cells, void *user)
+{
+    auto *self = static_cast<VTermBridge *>(user);
+    QVector<Cell> line;
+    line.reserve(cols);
+    for (int i = 0; i < cols; ++i) {
+        const VTermScreenCell &c = cells[i];
+        int len = 0;
+        while (len < VTERM_MAX_CHARS_PER_CELL && c.chars[len])
+            ++len;
+        Cell out;
+        out.text = len > 0 ? QString::fromUcs4(c.chars, len) : QString();
+        out.fg = self->colorOf(c.fg);
+        out.bg = self->colorOf(c.bg);
+        line.append(out);
+    }
+    if (self->m_history.size() >= self->m_historyCap)
+        self->m_history.removeFirst();
+    self->m_history.append(line);
+    return 1;
+}
+
+int VTermBridge::sbPop(int cols, VTermScreenCell *cells, void *user)
+{
+    auto *self = static_cast<VTermBridge *>(user);
+    if (self->m_history.isEmpty())
+        return 0;
+    const QVector<Cell> &line = self->m_history.takeFirst();
+    for (int i = 0; i < cols; ++i) {
+        VTermScreenCell c {};
+        const Cell &src = (i < line.size()) ? line.at(i) : Cell();
+        if (!src.text.isEmpty())
+            c.chars[0] = static_cast<uint32_t>(src.text.at(0).unicode());
+        cells[i] = c;
+    }
+    return 1;
+}
+
+int VTermBridge::sbClear(void *user)
+{
+    auto *self = static_cast<VTermBridge *>(user);
+    self->m_history.clear();
+    self->m_scrollOffset = 0;
+    emit self->scrollChanged();
+    return 1;
 }
 
 QColor VTermBridge::colorOf(const VTermColor &c) const

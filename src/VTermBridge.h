@@ -2,6 +2,7 @@
 
 #include <QColor>
 #include <QObject>
+#include <QVector>
 #include <vterm.h>
 
 class Pty;
@@ -22,6 +23,8 @@ class VTermBridge : public QObject {
     Q_PROPERTY(int cursorRow READ cursorRow NOTIFY cursorChanged)
     Q_PROPERTY(int cursorCol READ cursorCol NOTIFY cursorChanged)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
+    Q_PROPERTY(int totalLines READ totalLines NOTIFY geometryChanged)
+    Q_PROPERTY(int scrollOffset READ scrollOffset WRITE setScrollOffset NOTIFY scrollChanged)
 public:
     explicit VTermBridge(QObject *parent = nullptr);
     ~VTermBridge() override;
@@ -33,7 +36,12 @@ public:
     int cursorCol() const;
     QString title() const { return m_title; }
 
+    int scrollOffset() const;
+    void setScrollOffset(int offset);
+
     Cell cell(int row, int col) const;
+    int totalLines() const;
+    int cursorLine() const;
 
     Q_INVOKABLE void start();
     Q_INVOKABLE void sendKey(int key, int mods);
@@ -45,11 +53,18 @@ signals:
     void geometryChanged();
     void cursorChanged();
     void titleChanged();
+    void scrollChanged();
 
 private:
     void feed(const char *data, int len);
     void drainOutput();
     void setCursorVisible(bool visible);
+
+    QColor colorOf(const VTermColor &c) const;
+    static int stateSetTermProp(VTermProp prop, VTermValue *val, void *user);
+    static int sbPush(int cols, const VTermScreenCell *cells, void *user);
+    static int sbPop(int cols, VTermScreenCell *cells, void *user);
+    static int sbClear(void *user);
 
     VTerm *m_vt = nullptr;
     VTermState *m_state = nullptr;
@@ -57,7 +72,7 @@ private:
     Pty *m_pty = nullptr;
     bool m_cursorVisible = true;
     QString m_title;
-
-    QColor colorOf(const VTermColor &c) const;
-    static int stateSetTermProp(VTermProp prop, VTermValue *val, void *user);
+    int m_scrollOffset = 0;
+    QVector<QVector<Cell>> m_history;
+    int m_historyCap = 1000;
 };

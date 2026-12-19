@@ -55,12 +55,32 @@ Window {
             currentIndex: sessions.currentIndex
             Repeater {
                 model: sessions.sessions
-                delegate: TerminalView {
+                delegate: Item {
                     required property var modelData
-                    bridge: modelData.bridge
-                    font.family: "Monospace"
-                    font.pixelSize: 14
-                    Keys.onPressed: (event) => modelData.bridge.sendKey(event.key, event.modifiers)
+                    width: parent.width
+                    height: parent.height
+
+                    TerminalView {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        width: parent.width - 6
+                        height: parent.height
+                        bridge: modelData.bridge
+                        font.family: "Monospace"
+                        font.pixelSize: 14
+                        Keys.onPressed: (event) => modelData.bridge.sendKey(event.key, event.modifiers)
+                    }
+
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: 4
+                        radius: 2
+                        color: "#313244"
+                        visible: modelData.bridge.totalLines > modelData.bridge.rows
+                        height: parent.height * (modelData.bridge.rows / Math.max(1, modelData.bridge.totalLines))
+                    }
                 }
             }
         }
