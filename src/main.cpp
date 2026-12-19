@@ -6,7 +6,6 @@
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QThread>
-#include <QTimer>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QQuickWindow>
@@ -121,23 +120,6 @@ int main(int argc, char *argv[])
             controls.toggleDrawer();
         conn->deleteLater();
     });
-
-    // Debug hook: capture the drawer and widget windows via grabFramebuffer
-    // and save to /tmp/opencode/, then quit. Used to verify QML rendering headlessly.
-    if (argc > 1 && QString::fromLocal8Bit(argv[1]) == QLatin1String("capture")) {
-        auto grab = [](QQuickWindow *win, const QString &name) {
-            win->grabWindow().save(QStringLiteral("/tmp/opencode/%1.png").arg(name));
-        };
-        QTimer::singleShot(2500, [&]() {
-            controls.toggleDrawer();
-            QTimer::singleShot(400, [&]() {
-                grab(window, QStringLiteral("shot-drawer"));
-                if (widgetWindow)
-                    grab(widgetWindow, QStringLiteral("shot-widget"));
-                app.quit();
-            });
-        });
-    }
 
     return app.exec();
 }

@@ -24,7 +24,10 @@ Window {
     }
     Image {
         anchors.fill: parent
-        source: settings.backgroundImage
+        // Plain paths resolve against the qrc base; normalize to a file URL.
+        source: settings.backgroundImage === "" ? ""
+            : settings.backgroundImage.startsWith("file:") ? settings.backgroundImage
+            : "file://" + settings.backgroundImage
         fillMode: Image.PreserveAspectCrop
         visible: settings.backgroundMode === "image" && settings.backgroundImage !== ""
         opacity: settings.backgroundOpacity / 100
