@@ -94,6 +94,15 @@ Window {
         easing.type: Easing.OutCubic
     }
 
+    PropertyAnimation on height {
+        id: hideAnim
+        to: 0
+        duration: 160
+        easing.type: Easing.InCubic
+        onFinished: root.visible = false
+    }
+
+    onActiveChanged: if (!active && visible && !hideAnim.running) hideAnim.start()
     onVisibilityChanged: if (visible) dropAnim.start()
     Component.onCompleted: dropAnim.start()
 }

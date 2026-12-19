@@ -1,4 +1,7 @@
 #include <QGuiApplication>
+#include <QPoint>
+#include <QScreen>
+#include <QWindow>
 #include <QQmlApplicationEngine>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -34,10 +37,19 @@ int main(int argc, char *argv[])
     if (engine.rootObjects().isEmpty())
         return -1;
 
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    if (window) {
+        window->setFlag(Qt::FramelessWindowHint);
+        window->setFlag(Qt::Tool);
+        if (auto *screen = QGuiApplication::primaryScreen()) {
+            window->setPosition(QPoint(screen->geometry().center().x() - window->width() / 2,
+                                     screen->geometry().top()));
+        }
+    }
+
     // Listen for toggle commands from `arctosconsole toggle`.
     QLocalServer server;
     server.listen(QStringLiteral("arctosconsole"));
-    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     QObject::connect(&server, &QLocalServer::newConnection, [&server, window]() {
         QLocalSocket *conn = server.nextPendingConnection();
         if (!conn)
