@@ -73,6 +73,7 @@ Window {
                         bridge: modelData.bridge
                         font.family: "Monospace"
                         font.pixelSize: 14
+                        focus: true
                         Keys.onPressed: (event) => modelData.bridge.sendKey(event.key, event.modifiers)
                     }
 

@@ -1,6 +1,7 @@
 #include "Pty.h"
 
 #include <QSocketNotifier>
+#include <QDebug>
 
 #include <cstdlib>
 #include <pty.h>
@@ -24,7 +25,11 @@ bool Pty::start()
     if (m_fd >= 0)
         return true;
 
-    const QByteArray shellData = qEnvironmentVariable("SHELL").toUtf8();
+    QByteArray shellData = qEnvironmentVariable("SHELL").toUtf8();
+    // dash (/bin/sh) does not redraw its prompt after a resize, so prefer bash/zsh
+    // when available; they redraw on SIGWINCH.
+    if (shellData.isEmpty() && access("/bin/bash", R_OK) == 0)
+        shellData = "/bin/bash";
     const char *shell = shellData.isEmpty() ? "/bin/sh" : shellData.constData();
 
     struct winsize ws {};
@@ -72,9 +77,10 @@ void Pty::readReady()
 {
     char buf[4096];
     const ssize_t n = ::read(m_fd, buf, sizeof(buf));
-    if (n > 0)
+    if (n > 0) {
+        qDebug() << "pty read" << n << "bytes";
         emit dataReady(QByteArray(buf, size_t(n)));
-    else if (n == 0)
+    } else if (n == 0)
         emit exited();
     // n < 0: EAGAIN handled by notifier; EIO means child exited.
 }
