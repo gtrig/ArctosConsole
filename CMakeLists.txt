@@ -28,6 +28,9 @@ target_link_libraries(arctosconsole PRIVATE
 
 add_compile_definitions(_GNU_SOURCE)
 
+install(TARGETS arctosconsole RUNTIME DESTINATION bin)
+install(FILES qml/arctosconsole.desktop DESTINATION share/applications)
+
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()

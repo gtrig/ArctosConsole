@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=ArctosConsole
+Comment=Drop-down terminal
+Exec=arctosconsole
+Terminal=false
+Categories=System;TerminalEmulator;
