@@ -4,6 +4,7 @@
 #include <QLocalSocket>
 #include <QQuickWindow>
 
+#include "SessionManager.h"
 #include "TerminalView.h"
 #include "VTermBridge.h"
 
@@ -26,6 +27,7 @@ int main(int argc, char *argv[])
 
     qmlRegisterType<VTermBridge>("ArctosConsole", 1, 0, "VTermBridge");
     qmlRegisterType<TerminalView>("ArctosConsole", 1, 0, "TerminalView");
+    qmlRegisterType<SessionManager>("ArctosConsole", 1, 0, "SessionManager");
 
     QQmlApplicationEngine engine;
     engine.load(QUrl(QStringLiteral("qrc:/qml/main.qml")));

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window
+import QtQuick.Layouts
 import ArctosConsole 1.0
 
 Window {
@@ -11,14 +12,58 @@ Window {
     color: "#1a1b26"
     title: "ArctosConsole"
 
-    VTermBridge { id: bridge }
+    SessionManager { id: sessions }
 
-    TerminalView {
+    ColumnLayout {
         anchors.fill: parent
-        bridge: bridge
-        font.family: "Monospace"
-        font.pixelSize: 14
-        Keys.onPressed: (event) => bridge.sendKey(event.key, event.modifiers)
+        spacing: 0
+
+        RowLayout {
+            height: 28
+            spacing: 2
+
+            Repeater {
+                model: sessions.sessions
+                delegate: Rectangle {
+                    required property var modelData
+                    width: 110
+                    height: 24
+                    radius: 4
+                    color: modelData.index === sessions.currentIndex ? "#313244" : "#2a2b3c"
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData.title || "Tab"
+                        color: "#c0caf5"
+                        font.pixelSize: 11
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: sessions.currentIndex = modelData.index
+                    }
+                }
+            }
+
+            Text {
+                text: "+"
+                color: "#c0caf5"
+                font.pixelSize: 16
+                MouseArea { anchors.fill: parent; onClicked: sessions.addSession() }
+            }
+        }
+
+        StackLayout {
+            currentIndex: sessions.currentIndex
+            Repeater {
+                model: sessions.sessions
+                delegate: TerminalView {
+                    required property var modelData
+                    bridge: modelData.bridge
+                    font.family: "Monospace"
+                    font.pixelSize: 14
+                    Keys.onPressed: (event) => modelData.bridge.sendKey(event.key, event.modifiers)
+                }
+            }
+        }
     }
 
     PropertyAnimation on height {
@@ -30,8 +75,5 @@ Window {
     }
 
     onVisibilityChanged: if (visible) dropAnim.start()
-    Component.onCompleted: {
-        bridge.start()
-        dropAnim.start()
-    }
+    Component.onCompleted: dropAnim.start()
 }

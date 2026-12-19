@@ -14,6 +14,10 @@ VTermBridge::VTermBridge(QObject *parent)
     vterm_screen_enable_reflow(m_screen, true);
     vterm_screen_reset(m_screen, 1);
 
+    VTermStateCallbacks stateCb {};
+    stateCb.settermprop = &VTermBridge::stateSetTermProp;
+    vterm_state_set_callbacks(m_state, &stateCb, this);
+
     VTermColor fg, bg;
     vterm_color_rgb(&fg, 255, 255, 255);
     vterm_color_rgb(&bg, 0, 0, 0);
@@ -57,6 +61,14 @@ void VTermBridge::drainOutput()
     const size_t n = vterm_output_read(m_vt, buf, int(qMin(size_t(4096), avail)));
     if (n > 0)
         m_pty->write(buf, int(n));
+}
+
+int VTermBridge::stateSetTermProp(VTermProp prop, VTermValue *val, void *user)
+{
+    auto *self = static_cast<VTermBridge *>(user);
+    if (prop == VTERM_PROP_TITLE && val->string.str)
+        self->m_title = QString::fromUtf8(val->string.str, val->string.len);
+    return 1;
 }
 
 int VTermBridge::rows() const

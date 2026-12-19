@@ -10,6 +10,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick)
 qt_add_executable(arctosconsole
     src/main.cpp
     src/Pty.cpp
+    src/SessionManager.cpp
     src/VTermBridge.cpp
     src/TerminalView.cpp
 )

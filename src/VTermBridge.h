@@ -21,6 +21,7 @@ class VTermBridge : public QObject {
     Q_PROPERTY(bool cursorVisible READ cursorVisible NOTIFY cursorChanged)
     Q_PROPERTY(int cursorRow READ cursorRow NOTIFY cursorChanged)
     Q_PROPERTY(int cursorCol READ cursorCol NOTIFY cursorChanged)
+    Q_PROPERTY(QString title READ title NOTIFY titleChanged)
 public:
     explicit VTermBridge(QObject *parent = nullptr);
     ~VTermBridge() override;
@@ -30,6 +31,7 @@ public:
     bool cursorVisible() const;
     int cursorRow() const;
     int cursorCol() const;
+    QString title() const { return m_title; }
 
     Cell cell(int row, int col) const;
 
@@ -42,6 +44,7 @@ public:
 signals:
     void geometryChanged();
     void cursorChanged();
+    void titleChanged();
 
 private:
     void feed(const char *data, int len);
@@ -53,6 +56,8 @@ private:
     VTermScreen *m_screen = nullptr;
     Pty *m_pty = nullptr;
     bool m_cursorVisible = true;
+    QString m_title;
 
     QColor colorOf(const VTermColor &c) const;
+    static int stateSetTermProp(VTermProp prop, VTermValue *val, void *user);
 };
