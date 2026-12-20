@@ -21,6 +21,7 @@ Window {
     property real slideY: -targetHeight
     property int renamingIndex: -1
     property string renameDraft: ""
+    property var termViews: ({})
     visible: false
     color: controls.overlayMode ? "transparent"
         : (settings.backgroundMode === "image" ? "#000000" : settings.background)
@@ -51,12 +52,28 @@ Window {
         slideAnim.start();
     }
 
+    function registerTerm(id, view) {
+        const next = root.termViews;
+        next[id] = view;
+        root.termViews = next;
+    }
+
+    function unregisterTerm(id, view) {
+        if (root.termViews[id] === view) {
+            const next = root.termViews;
+            delete next[id];
+            root.termViews = next;
+        }
+    }
+
     function focusCurrentTerminal() {
         if (controls.settingsOpen || renamingIndex >= 0)
             return;
-        const pane = terminalViews.itemAt(sessions.currentIndex);
-        if (pane && pane.termView)
-            pane.termView.forceActiveFocus();
+        Qt.callLater(() => {
+            const pane = root.termViews[sessions.focusedPaneId];
+            if (pane)
+                pane.forceActiveFocus();
+        });
     }
 
     function beginRename(index, title) {
@@ -77,6 +94,59 @@ Window {
         renamingIndex = -1;
         renameDraft = "";
         focusCurrentTerminal();
+    }
+
+    function handleTerminalKey(term, bridge, event) {
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.toggleShortcut)) {
+            controls.toggleDrawer();
+            event.accepted = true;
+            return;
+        }
+        const ctrlShift = (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier);
+        if (ctrlShift && event.key === Qt.Key_C) {
+            term.copySelection();
+            event.accepted = true;
+            return;
+        }
+        if (ctrlShift && event.key === Qt.Key_V) {
+            term.pasteClipboard();
+            event.accepted = true;
+            return;
+        }
+        if (ctrlShift && event.key === Qt.Key_T) {
+            sessions.addSession();
+            event.accepted = true;
+            return;
+        }
+        if (ctrlShift && event.key === Qt.Key_W) {
+            sessions.closeFocusedPane();
+            event.accepted = true;
+            return;
+        }
+        if (ctrlShift && event.key === Qt.Key_E) {
+            sessions.splitFocused("vertical");
+            event.accepted = true;
+            return;
+        }
+        if (ctrlShift && event.key === Qt.Key_O) {
+            sessions.splitFocused("horizontal");
+            event.accepted = true;
+            return;
+        }
+        if ((event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_Insert) {
+            term.pasteClipboard();
+            event.accepted = true;
+            return;
+        }
+        if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Insert) {
+            term.copySelection();
+            event.accepted = true;
+            return;
+        }
+        if (event.key !== Qt.Key_Shift && event.key !== Qt.Key_Control
+                && event.key !== Qt.Key_Alt && event.key !== Qt.Key_Meta)
+            term.clearSelection();
+        bridge.sendKey(event.key, event.modifiers, event.text);
     }
 
     Item {
@@ -110,123 +180,259 @@ Window {
 
         SessionManager { id: sessions }
 
+    component PaneTree: Item {
+        id: paneTree
+        property var node: null
+        property int tabIndex: 0
+        property bool splitTab: false
+
+        Loader {
+            id: nodeLoader
+            anchors.fill: parent
+            active: paneTree.node !== null && paneTree.node !== undefined
+            sourceComponent: paneTree.node && paneTree.node.type === "split" ? splitPaneComponent : leafPaneComponent
+            function syncItem() {
+                if (!item)
+                    return;
+                item.node = Qt.binding(() => paneTree.node);
+                item.tabIndex = Qt.binding(() => paneTree.tabIndex);
+                item.splitTab = Qt.binding(() => paneTree.splitTab);
+            }
+            onLoaded: syncItem()
+        }
+        onNodeChanged: nodeLoader.syncItem()
+        onTabIndexChanged: nodeLoader.syncItem()
+        onSplitTabChanged: nodeLoader.syncItem()
+    }
+
+    Component {
+        id: splitPaneComponent
+        SplitPane {}
+    }
+
+    Component {
+        id: leafPaneComponent
+        LeafPane {}
+    }
+
+    component SplitPane: Item {
+        id: splitPane
+        property var node
+        property int tabIndex: 0
+        property bool splitTab: true
+        property bool dragging: false
+        property real dragRatio: 0.5
+        readonly property bool sideBySide: node && node.orientation === "vertical"
+        readonly property real shownRatio: dragging ? dragRatio : (node ? node.ratio : 0.5)
+        readonly property real handle: 6
+
+        PaneTree {
+            id: firstPane
+            node: splitPane.node ? splitPane.node.first : null
+            tabIndex: splitPane.tabIndex
+            splitTab: true
+            x: 0
+            y: 0
+            width: splitPane.sideBySide ? Math.max(0, (splitPane.width - splitPane.handle) * splitPane.shownRatio) : splitPane.width
+            height: splitPane.sideBySide ? splitPane.height : Math.max(0, (splitPane.height - splitPane.handle) * splitPane.shownRatio)
+        }
+        Rectangle {
+            id: splitHandle
+            x: splitPane.sideBySide ? firstPane.width : 0
+            y: splitPane.sideBySide ? 0 : firstPane.height
+            width: splitPane.sideBySide ? splitPane.handle : splitPane.width
+            height: splitPane.sideBySide ? splitPane.height : splitPane.handle
+            color: splitDrag.pressed || splitDrag.containsMouse ? "#7aa2f7" : "#24253a"
+            MouseArea {
+                id: splitDrag
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: splitPane.sideBySide ? Qt.SizeHorCursor : Qt.SizeVerCursor
+                onPressed: {
+                    splitPane.dragging = true;
+                    splitPane.dragRatio = splitPane.node ? splitPane.node.ratio : 0.5;
+                }
+                onPositionChanged: (mouse) => {
+                    if (!pressed)
+                        return;
+                    const span = splitPane.sideBySide ? splitPane.width : splitPane.height;
+                    const usable = Math.max(1, span - splitPane.handle);
+                    const pos = splitPane.sideBySide
+                        ? mapToItem(splitPane, mouse.x, mouse.y).x
+                        : mapToItem(splitPane, mouse.x, mouse.y).y;
+                    const minRatio = Math.min(0.45, 80 / usable);
+                    splitPane.dragRatio = Math.max(minRatio, Math.min(1 - minRatio, pos / usable));
+                }
+                onReleased: {
+                    if (splitPane.node)
+                        sessions.setSplitRatio(splitPane.node.id, splitPane.dragRatio);
+                    splitPane.dragging = false;
+                }
+                onCanceled: splitPane.dragging = false
+            }
+        }
+        PaneTree {
+            node: splitPane.node ? splitPane.node.second : null
+            tabIndex: splitPane.tabIndex
+            splitTab: true
+            x: splitPane.sideBySide ? firstPane.width + splitPane.handle : 0
+            y: splitPane.sideBySide ? 0 : firstPane.height + splitPane.handle
+            width: splitPane.sideBySide ? Math.max(0, splitPane.width - x) : splitPane.width
+            height: splitPane.sideBySide ? splitPane.height : Math.max(0, splitPane.height - y)
+        }
+    }
+
+    component LeafPane: Item {
+        id: leafPane
+        property var node
+        property int tabIndex: 0
+        property bool splitTab: false
+        readonly property bool paneFocused: node && node.id === sessions.focusedPaneId && tabIndex === sessions.currentIndex
+        onNodeChanged: {
+            if (leafPane.node)
+                root.registerTerm(leafPane.node.id, term);
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: "transparent"
+            border.width: leafPane.splitTab ? 1 : 0
+            border.color: leafPane.paneFocused ? "#7aa2f7" : "#313244"
+            z: 2
+        }
+
+        TerminalView {
+            id: term
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.margins: leafPane.splitTab ? 1 : 0
+            width: Math.max(0, parent.width - 12 - (leafPane.splitTab ? 1 : 0))
+            bridge: leafPane.node && leafPane.node.bridge ? leafPane.node.bridge : null
+            background: settings.background
+            font: settings.font
+            focus: leafPane.paneFocused && !controls.settingsOpen && root.renamingIndex < 0
+            onActiveFocusChanged: {
+                if (activeFocus && leafPane.node)
+                    sessions.focusPane(leafPane.node.id);
+            }
+            Component.onCompleted: {
+                if (leafPane.node)
+                    root.registerTerm(leafPane.node.id, term);
+            }
+            Component.onDestruction: {
+                if (leafPane.node)
+                    root.unregisterTerm(leafPane.node.id, term);
+            }
+            Keys.onPressed: (event) => {
+                if (!leafPane.node || !leafPane.node.bridge)
+                    return;
+                root.handleTerminalKey(term, leafPane.node.bridge, event);
+            }
+        }
+
+        Item {
+            id: scrollTrack
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.margins: leafPane.splitTab ? 1 : 0
+            width: 12
+            visible: !!(leafPane.node && leafPane.node.bridge && leafPane.node.bridge.totalLines > leafPane.node.bridge.rows)
+
+            readonly property int maxScroll: leafPane.node && leafPane.node.bridge
+                ? Math.max(0, leafPane.node.bridge.totalLines - leafPane.node.bridge.rows) : 0
+            readonly property real thumbH: leafPane.node && leafPane.node.bridge
+                ? Math.max(24, height * leafPane.node.bridge.rows / Math.max(1, leafPane.node.bridge.totalLines)) : 24
+            readonly property real thumbY: maxScroll <= 0 ? height - thumbH
+                : (height - thumbH) * (1 - leafPane.node.bridge.scrollOffset / maxScroll)
+
+            Rectangle {
+                anchors.fill: parent
+                color: "#16161e"
+            }
+            Rectangle {
+                x: 3
+                y: scrollTrack.thumbY
+                width: 6
+                height: scrollTrack.thumbH
+                radius: 3
+                color: scrollDrag.pressed || scrollDrag.containsMouse ? "#7aa2f7" : "#414868"
+            }
+            MouseArea {
+                id: scrollDrag
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                function apply(mouseY) {
+                    if (!leafPane.node || !leafPane.node.bridge || scrollTrack.maxScroll <= 0)
+                        return;
+                    const travel = Math.max(1, scrollTrack.height - scrollTrack.thumbH);
+                    const ratio = Math.max(0, Math.min(1, (mouseY - scrollTrack.thumbH / 2) / travel));
+                    leafPane.node.bridge.scrollOffset = Math.round((1 - ratio) * scrollTrack.maxScroll);
+                }
+                onPressed: (mouse) => {
+                    if (leafPane.node)
+                        sessions.focusPane(leafPane.node.id);
+                    apply(mouse.y);
+                }
+                onPositionChanged: (mouse) => {
+                    if (pressed)
+                        apply(mouse.y);
+                }
+            }
+        }
+
+        Rectangle {
+            visible: leafPane.splitTab
+            anchors.right: scrollTrack.left
+            anchors.top: parent.top
+            anchors.topMargin: 4
+            anchors.rightMargin: 4
+            width: 16
+            height: 16
+            radius: 3
+            z: 3
+            color: closePaneArea.containsMouse ? "#414357" : "#2a2b3c"
+            Text {
+                anchors.centerIn: parent
+                text: "×"
+                color: "#c0caf5"
+                font.pixelSize: 12
+            }
+            MouseArea {
+                id: closePaneArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (!leafPane.node)
+                        return;
+                    sessions.focusPane(leafPane.node.id);
+                    sessions.closeFocusedPane();
+                }
+            }
+        }
+    }
+
         ColumnLayout {
             anchors.fill: parent
             spacing: 0
 
-            StackLayout {
+            Item {
                 id: terminalStack
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                currentIndex: sessions.currentIndex
                 Repeater {
-                    id: terminalViews
-                    model: sessions.sessions
-                    delegate: Item {
-                        id: sessionPane
-                        required property var modelData
-                        property alias termView: term
-                        width: parent ? parent.width : 0
-                        height: parent ? parent.height : 0
-
-                        TerminalView {
-                            id: term
-                            anchors.left: parent.left
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
-                            width: Math.max(0, parent.width - 12)
-                            bridge: modelData.bridge
-                            background: settings.background
-                            font: settings.font
-                            focus: modelData.index === sessions.currentIndex && !controls.settingsOpen && root.renamingIndex < 0
-                            Keys.onPressed: (event) => {
-                                if (settings.shortcutMatches(event.key, event.modifiers, settings.toggleShortcut)) {
-                                    controls.toggleDrawer();
-                                    event.accepted = true;
-                                    return;
-                                }
-                                const ctrlShift = (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier);
-                                if (ctrlShift && event.key === Qt.Key_C) {
-                                    term.copySelection();
-                                    event.accepted = true;
-                                    return;
-                                }
-                                if (ctrlShift && event.key === Qt.Key_V) {
-                                    term.pasteClipboard();
-                                    event.accepted = true;
-                                    return;
-                                }
-                                if (ctrlShift && event.key === Qt.Key_T) {
-                                    sessions.addSession();
-                                    event.accepted = true;
-                                    return;
-                                }
-                                if (ctrlShift && event.key === Qt.Key_W) {
-                                    sessions.closeSession(sessions.currentIndex);
-                                    event.accepted = true;
-                                    return;
-                                }
-                                if ((event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_Insert) {
-                                    term.pasteClipboard();
-                                    event.accepted = true;
-                                    return;
-                                }
-                                if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Insert) {
-                                    term.copySelection();
-                                    event.accepted = true;
-                                    return;
-                                }
-                                if (event.key !== Qt.Key_Shift && event.key !== Qt.Key_Control
-                                        && event.key !== Qt.Key_Alt && event.key !== Qt.Key_Meta)
-                                    term.clearSelection();
-                                modelData.bridge.sendKey(event.key, event.modifiers, event.text);
-                            }
-                        }
-
-                        Item {
-                            id: scrollTrack
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
-                            width: 12
-                            visible: modelData.bridge.totalLines > modelData.bridge.rows
-
-                            readonly property int maxScroll: Math.max(0, modelData.bridge.totalLines - modelData.bridge.rows)
-                            readonly property real thumbH: Math.max(24, height * modelData.bridge.rows / Math.max(1, modelData.bridge.totalLines))
-                            readonly property real thumbY: maxScroll <= 0 ? height - thumbH
-                                : (height - thumbH) * (1 - modelData.bridge.scrollOffset / maxScroll)
-
-                            Rectangle {
-                                anchors.fill: parent
-                                color: "#16161e"
-                            }
-                            Rectangle {
-                                x: 3
-                                y: scrollTrack.thumbY
-                                width: 6
-                                height: scrollTrack.thumbH
-                                radius: 3
-                                color: scrollDrag.pressed || scrollDrag.containsMouse ? "#7aa2f7" : "#414868"
-                            }
-                            MouseArea {
-                                id: scrollDrag
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                function apply(mouseY) {
-                                    if (scrollTrack.maxScroll <= 0)
-                                        return;
-                                    const travel = Math.max(1, scrollTrack.height - scrollTrack.thumbH);
-                                    const ratio = Math.max(0, Math.min(1, (mouseY - scrollTrack.thumbH / 2) / travel));
-                                    modelData.bridge.scrollOffset = Math.round((1 - ratio) * scrollTrack.maxScroll);
-                                }
-                                onPressed: (mouse) => apply(mouse.y)
-                                onPositionChanged: (mouse) => {
-                                    if (pressed)
-                                        apply(mouse.y);
-                                }
-                            }
-                        }
+                    model: sessions.tabCount
+                    delegate: PaneTree {
+                        required property int index
+                        anchors.fill: parent
+                        visible: index === sessions.currentIndex
+                        node: sessions.tabs[index] ? sessions.tabs[index].root : null
+                        tabIndex: index
+                        splitTab: sessions.tabs[index] && sessions.tabs[index].root
+                            && sessions.tabs[index].root.type === "split"
                     }
                 }
             }
@@ -264,7 +470,7 @@ Window {
                 spacing: 6
 
                 Repeater {
-                    model: sessions.sessions
+                    model: sessions.tabs
                     delegate: Rectangle {
                         id: tab
                         required property var modelData
@@ -355,6 +561,52 @@ Window {
                 }
 
                 Item { Layout.fillWidth: true }
+
+                Rectangle {
+                    width: 64
+                    height: 28
+                    radius: 4
+                    color: areaSplitV.pressed ? "#414357" : areaSplitV.containsMouse ? "#313244" : "transparent"
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Split │"
+                        color: "#c0caf5"
+                        font.pixelSize: 11
+                    }
+                    MouseArea {
+                        id: areaSplitV
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            sessions.splitFocused("vertical");
+                            root.focusCurrentTerminal();
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: 64
+                    height: 28
+                    radius: 4
+                    color: areaSplitH.pressed ? "#414357" : areaSplitH.containsMouse ? "#313244" : "transparent"
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Split ─"
+                        color: "#c0caf5"
+                        font.pixelSize: 11
+                    }
+                    MouseArea {
+                        id: areaSplitH
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            sessions.splitFocused("horizontal");
+                            root.focusCurrentTerminal();
+                        }
+                    }
+                }
 
                 Rectangle {
                     width: 36
