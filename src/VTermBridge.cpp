@@ -2,6 +2,7 @@
 #include "Pty.h"
 
 #include <QColor>
+#include <QDebug>
 #include <QMetaObject>
 #include <QSettings>
 
@@ -94,6 +95,7 @@ void VTermBridge::resize(int rows, int cols)
         return;
     if (rows == this->rows() && cols == this->cols())
         return;
+    qDebug("[resize] vterm_set_size rows=%d cols=%d", rows, cols);
     vterm_set_size(m_vt, rows, cols);
     m_pty->resize(rows, cols);
     scheduleRefresh();
