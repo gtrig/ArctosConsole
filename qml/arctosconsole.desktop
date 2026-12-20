@@ -3,5 +3,7 @@ Type=Application
 Name=ArctosConsole
 Comment=Drop-down terminal
 Exec=arctosconsole
+Icon=utilities-terminal
 Terminal=false
 Categories=System;TerminalEmulator;
+StartupWMClass=arctosconsole
