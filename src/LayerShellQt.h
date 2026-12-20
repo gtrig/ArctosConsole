@@ -7,8 +7,11 @@
 
 #include <QFlags>
 #include <QMargins>
+#include <QSize>
 #include <QString>
 #include <QWindow>
+
+class QScreen;
 
 namespace LayerShellQt {
 
@@ -37,9 +40,14 @@ public:
     };
 
     void setAnchors(Anchors anchors);
+    void setExclusiveZone(int zone);
+    void setMargins(const QMargins &margins);
+    void setDesiredSize(const QSize &size);
     void setLayer(Layer layer);
     void setKeyboardInteractivity(KeyboardInteractivity interactivity);
     void setScope(const QString &scope);
+    void setScreen(QScreen *screen);
+    void setWantsToBeOnActiveScreen(bool wants);
 
     static Window *get(QWindow *window);
 };
