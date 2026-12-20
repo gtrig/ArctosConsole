@@ -18,6 +18,8 @@ class Settings : public QObject {
     Q_PROPERTY(QString backgroundMode READ backgroundMode WRITE setBackgroundMode NOTIFY settingsChanged)
     Q_PROPERTY(QString backgroundImage READ backgroundImage WRITE setBackgroundImage NOTIFY settingsChanged)
     Q_PROPERTY(int backgroundOpacity READ backgroundOpacity WRITE setBackgroundOpacity NOTIFY settingsChanged)
+    Q_PROPERTY(QString backgroundEffect READ backgroundEffect WRITE setBackgroundEffect NOTIFY settingsChanged)
+    Q_PROPERTY(int backgroundEffectStrength READ backgroundEffectStrength WRITE setBackgroundEffectStrength NOTIFY settingsChanged)
     Q_PROPERTY(QString drawerSizeMode READ drawerSizeMode WRITE setDrawerSizeMode NOTIFY settingsChanged)
     Q_PROPERTY(int drawerFixedHeight READ drawerFixedHeight WRITE setDrawerFixedHeight NOTIFY settingsChanged)
     Q_PROPERTY(int drawerPercentHeight READ drawerPercentHeight WRITE setDrawerPercentHeight NOTIFY settingsChanged)
@@ -37,6 +39,8 @@ public:
     QString backgroundMode() const;
     QString backgroundImage() const;
     int backgroundOpacity() const;
+    QString backgroundEffect() const;
+    int backgroundEffectStrength() const;
     QString drawerSizeMode() const;
     int drawerFixedHeight() const;
     int drawerPercentHeight() const;
@@ -53,6 +57,8 @@ public:
     void setBackgroundMode(const QString &mode);
     void setBackgroundImage(const QString &image);
     void setBackgroundOpacity(int opacity);
+    void setBackgroundEffect(const QString &effect);
+    void setBackgroundEffectStrength(int strength);
     void setDrawerSizeMode(const QString &mode);
     void setDrawerFixedHeight(int height);
     void setDrawerPercentHeight(int percent);
@@ -85,6 +91,8 @@ private:
     QString m_backgroundMode = QStringLiteral("color");
     QString m_backgroundImage;
     int m_backgroundOpacity = 100;
+    QString m_backgroundEffect = QStringLiteral("none");
+    int m_backgroundEffectStrength = 60;
     QString m_drawerSizeMode = QStringLiteral("fixed");
     int m_drawerFixedHeight = 520;
     int m_drawerPercentHeight = 55;

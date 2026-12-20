@@ -32,7 +32,8 @@ qt_add_executable(arctosconsole
 
 set_source_files_properties(src/qml/main.qml PROPERTIES QT_RESOURCE_ALIAS "qml/main.qml")
 set_source_files_properties(src/qml/settings.qml PROPERTIES QT_RESOURCE_ALIAS "qml/settings.qml")
-qt_add_resources(arctosconsole qml FILES src/qml/main.qml src/qml/settings.qml)
+set_source_files_properties(src/qml/BackgroundLayer.qml PROPERTIES QT_RESOURCE_ALIAS "qml/BackgroundLayer.qml")
+qt_add_resources(arctosconsole qml FILES src/qml/main.qml src/qml/settings.qml src/qml/BackgroundLayer.qml)
 
 file(GLOB ARCTOS_FONTS "${CMAKE_SOURCE_DIR}/fonts/*.ttf")
 add_custom_command(TARGET arctosconsole POST_BUILD

@@ -24,6 +24,25 @@ Rectangle {
     property int screenH: controls.screenHeight > 0 ? controls.screenHeight : 1080
     property int settingsRevision: 0
     readonly property int labelWidth: 148
+    readonly property var effectChoices: [
+        { key: "none", label: "None" },
+        { key: "frosted", label: "Frosted glass" },
+        { key: "clear", label: "Clear glass" },
+        { key: "refraction", label: "Refraction" },
+        { key: "ripple", label: "Ripple" },
+        { key: "grain", label: "Film grain" },
+        { key: "vignette", label: "Vignette" },
+        { key: "chromatic", label: "Chromatic edge" },
+        { key: "scanlines", label: "Scanlines" }
+    ]
+
+    function effectIndex(key) {
+        for (let i = 0; i < effectChoices.length; ++i) {
+            if (effectChoices[i].key === key)
+                return i;
+        }
+        return 0;
+    }
 
     Connections {
         target: settings
@@ -723,6 +742,67 @@ Rectangle {
                     color: "#7aa2f7"
                     Layout.preferredWidth: 44
                 }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                Text {
+                    text: "Background effect"
+                    color: "#c0caf5"
+                    Layout.preferredWidth: page.labelWidth
+                    horizontalAlignment: Text.AlignRight
+                    verticalAlignment: Text.AlignVCenter
+                }
+                ComboBox {
+                    Layout.fillWidth: true
+                    Layout.minimumHeight: 34
+                    model: page.effectChoices
+                    textRole: "label"
+                    currentIndex: {
+                        page.settingsRevision;
+                        return page.effectIndex(settings.backgroundEffect);
+                    }
+                    onActivated: settings.backgroundEffect = page.effectChoices[currentIndex].key
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                Text {
+                    text: "Effect strength"
+                    color: "#c0caf5"
+                    Layout.preferredWidth: page.labelWidth
+                    horizontalAlignment: Text.AlignRight
+                    verticalAlignment: Text.AlignVCenter
+                }
+                Slider {
+                    id: effectSlider
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 24
+                    from: 0
+                    to: 100
+                    enabled: settings.backgroundEffect !== "none"
+                    value: settings.backgroundEffectStrength
+                    onMoved: settings.backgroundEffectStrength = value
+                }
+                Text {
+                    text: Math.round(effectSlider.value) + "%"
+                    color: "#7aa2f7"
+                    Layout.preferredWidth: 44
+                }
+            }
+
+            Text {
+                text: "Effects apply to the drawer background. Blurring the live desktop behind a transparent drawer depends on the compositor."
+                color: "#565f89"
+                font.pixelSize: 11
+                Layout.fillWidth: true
+                Layout.leftMargin: page.labelWidth + 10
+                wrapMode: Text.Wrap
             }
 
             Button {

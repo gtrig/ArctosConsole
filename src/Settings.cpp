@@ -23,6 +23,22 @@ static int clampFixed(int value)
     return qMax(200, value);
 }
 
+static QString normalizeBackgroundEffect(const QString &effect)
+{
+    static const QStringList allowed = {
+        QStringLiteral("none"),
+        QStringLiteral("frosted"),
+        QStringLiteral("clear"),
+        QStringLiteral("refraction"),
+        QStringLiteral("ripple"),
+        QStringLiteral("grain"),
+        QStringLiteral("vignette"),
+        QStringLiteral("chromatic"),
+        QStringLiteral("scanlines"),
+    };
+    return allowed.contains(effect) ? effect : QStringLiteral("none");
+}
+
 void Settings::loadBundledFonts()
 {
     QStringList dirs = {
@@ -111,6 +127,9 @@ Settings::Settings(QObject *parent)
     m_backgroundMode = settings.value(QStringLiteral("backgroundMode"), m_backgroundMode).toString();
     m_backgroundImage = settings.value(QStringLiteral("backgroundImage"), m_backgroundImage).toString();
     m_backgroundOpacity = settings.value(QStringLiteral("backgroundOpacity"), m_backgroundOpacity).toInt();
+    m_backgroundEffect = normalizeBackgroundEffect(
+        settings.value(QStringLiteral("backgroundEffect"), m_backgroundEffect).toString());
+    m_backgroundEffectStrength = qBound(0, settings.value(QStringLiteral("backgroundEffectStrength"), m_backgroundEffectStrength).toInt(), 100);
     m_drawerSizeMode = settings.value(QStringLiteral("drawerSizeMode"), m_drawerSizeMode).toString();
     if (m_drawerSizeMode != QLatin1String("percent"))
         m_drawerSizeMode = QStringLiteral("fixed");
@@ -130,6 +149,8 @@ QString Settings::shell() const { return m_shell; }
 QString Settings::backgroundMode() const { return m_backgroundMode; }
 QString Settings::backgroundImage() const { return m_backgroundImage; }
 int Settings::backgroundOpacity() const { return m_backgroundOpacity; }
+QString Settings::backgroundEffect() const { return m_backgroundEffect; }
+int Settings::backgroundEffectStrength() const { return m_backgroundEffectStrength; }
 QString Settings::drawerSizeMode() const { return m_drawerSizeMode; }
 int Settings::drawerFixedHeight() const { return m_drawerFixedHeight; }
 int Settings::drawerPercentHeight() const { return m_drawerPercentHeight; }
@@ -195,10 +216,31 @@ void Settings::setBackgroundImage(const QString &image)
 
 void Settings::setBackgroundOpacity(int opacity)
 {
+    opacity = qBound(0, opacity, 100);
     if (m_backgroundOpacity == opacity)
         return;
-    m_backgroundOpacity = qBound(0, opacity, 100);
+    m_backgroundOpacity = opacity;
     store().setValue(QStringLiteral("backgroundOpacity"), m_backgroundOpacity);
+    emit settingsChanged();
+}
+
+void Settings::setBackgroundEffect(const QString &effect)
+{
+    const QString next = normalizeBackgroundEffect(effect);
+    if (m_backgroundEffect == next)
+        return;
+    m_backgroundEffect = next;
+    store().setValue(QStringLiteral("backgroundEffect"), m_backgroundEffect);
+    emit settingsChanged();
+}
+
+void Settings::setBackgroundEffectStrength(int strength)
+{
+    strength = qBound(0, strength, 100);
+    if (m_backgroundEffectStrength == strength)
+        return;
+    m_backgroundEffectStrength = strength;
+    store().setValue(QStringLiteral("backgroundEffectStrength"), m_backgroundEffectStrength);
     emit settingsChanged();
 }
 

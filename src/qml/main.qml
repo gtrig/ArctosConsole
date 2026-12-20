@@ -220,20 +220,14 @@ Window {
         onWidthChanged: root.updateMask()
         onHeightChanged: root.updateMask()
 
-        Rectangle {
+        BackgroundLayer {
             anchors.fill: parent
-            color: settings.background
-            opacity: settings.backgroundOpacity / 100
-            visible: settings.backgroundMode !== "image"
-        }
-        Image {
-            anchors.fill: parent
-            source: settings.backgroundImage === "" ? ""
-                : settings.backgroundImage.startsWith("file:") ? settings.backgroundImage
-                : "file://" + settings.backgroundImage
-            fillMode: Image.PreserveAspectCrop
-            visible: settings.backgroundMode === "image" && settings.backgroundImage !== ""
-            opacity: settings.backgroundOpacity / 100
+            mode: settings.backgroundMode
+            fillColor: settings.background
+            imagePath: settings.backgroundImage
+            effect: settings.backgroundEffect
+            strength: settings.backgroundEffectStrength
+            backgroundOpacity: settings.backgroundOpacity
         }
 
         SessionManager { id: sessions }
