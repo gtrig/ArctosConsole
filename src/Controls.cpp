@@ -21,8 +21,15 @@ void Controls::setWidget(QQuickWindow *window)
 void Controls::toggleDrawer()
 {
     m_drawerOpen = !m_drawerOpen;
-    if (m_root)
+    if (m_root) {
         m_root->setVisible(m_drawerOpen);
+        if (m_drawerOpen) {
+            // On Wayland a mapped-but-unraised surface can sit behind other
+            // surfaces; raise and activate so the drawer actually composites.
+            m_root->raise();
+            m_root->requestActivate();
+        }
+    }
     emit stateChanged();
 }
 

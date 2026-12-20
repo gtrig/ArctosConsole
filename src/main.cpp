@@ -69,7 +69,6 @@ int main(int argc, char *argv[])
     if (window) {
         controls.setRoot(window);
         window->setFlag(Qt::FramelessWindowHint);
-        window->setFlag(Qt::Tool);
         placeTopCenter(window);
         // Position set before mapping is often ignored by compositors;
         // reapply once the window is actually on screen.
@@ -153,14 +152,19 @@ int main(int argc, char *argv[])
     }
     if (!listening)
         fprintf(stderr, "toggle server not listening: %s\n", qPrintable(server.errorString()));
-    QObject::connect(&server, &QLocalServer::newConnection, [&server, &controls]() {
+    QObject::connect(&server, &QLocalServer::newConnection, [&server, &controls, &engine]() {
         QLocalSocket *conn = server.nextPendingConnection();
         if (!conn)
             return;
         conn->waitForReadyRead(100);
         const QByteArray cmd = conn->readLine();
-        if (cmd.contains("toggle"))
+        if (cmd.contains("toggle")) {
             controls.toggleDrawer();
+            auto *w = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+            qDebug() << "toggle: drawer" << (controls.drawerOpen() ? "open" : "closed")
+                     << "win visible" << (w ? w->isVisible() : false) << "size"
+                     << (w ? QString("%1x%2").arg(w->width()).arg(w->height()) : QStringLiteral("?"));
+        }
         conn->deleteLater();
     });
 

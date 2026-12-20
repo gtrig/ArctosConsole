@@ -169,22 +169,8 @@ Window {
         }
     }
 
-    PropertyAnimation on height {
-        id: dropAnim
-        from: 0
-        to: root.targetHeight
-        duration: 180
-        easing.type: Easing.OutCubic
-    }
-
-    PropertyAnimation on width {
-        id: dropAnimWidth
-        from: Screen.width
-        to: root.targetWidth
-        duration: 180
-        easing.type: Easing.OutCubic
-    }
-
+    // No drop animation: the window must map at its full targetHeight,
+    // since a zero/small-height surface commit is discarded by the compositor.
     PropertyAnimation on height {
         id: hideAnim
         to: 0
@@ -203,6 +189,6 @@ Window {
         else if (wasActive && visible && !hideAnim.running)
             hideAnim.start();
     }
-    onVisibilityChanged: if (visible) dropAnim.start()
-    Component.onCompleted: dropAnim.start()
+    // No drop animation to start: the window maps at its full height binding
+    // (zero-height commits are dropped by the compositor).
 }
