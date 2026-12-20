@@ -74,7 +74,7 @@ void TerminalView::setBackground(const QColor &color)
 {
     m_background = color;
     setOpaquePainting(false);
-    update();
+    rebuildSnapshot();
 }
 
 int TerminalView::scrollOffset() const

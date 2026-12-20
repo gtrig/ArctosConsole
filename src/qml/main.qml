@@ -974,7 +974,7 @@ Window {
 
     Shortcut {
         sequence: "Esc"
-        enabled: controls.settingsOpen && !root.menuOpen && !(settingsLoader.item && settingsLoader.item.capturingShortcut)
+        enabled: controls.settingsOpen && !root.menuOpen && !(settingsLoader.item && (settingsLoader.item.capturingShortcut || settingsLoader.item.pickingColor))
         onActivated: controls.closeSettings()
     }
 
