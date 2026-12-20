@@ -47,6 +47,7 @@ public:
 signals:
     void scrollOffsetChanged();
     void selectionChanged();
+    void contextMenuRequested(qreal x, qreal y);
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;

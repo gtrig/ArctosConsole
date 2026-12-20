@@ -220,11 +220,13 @@ void TerminalView::pasteClipboard()
 void TerminalView::mousePressEvent(QMouseEvent *event)
 {
     forceActiveFocus();
-    if (event->button() == Qt::MiddleButton || event->button() == Qt::RightButton) {
-        if (event->button() == Qt::RightButton && m_hasSelection)
-            copySelection();
-        else
-            pasteClipboard();
+    if (event->button() == Qt::RightButton) {
+        emit contextMenuRequested(event->position().x(), event->position().y());
+        event->accept();
+        return;
+    }
+    if (event->button() == Qt::MiddleButton) {
+        pasteClipboard();
         event->accept();
         return;
     }

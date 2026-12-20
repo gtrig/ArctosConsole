@@ -314,6 +314,18 @@ void SessionManager::splitFocused(const QString &orientation)
     emit titleChanged();
 }
 
+void SessionManager::splitPane(int paneId, const QString &orientation)
+{
+    focusPane(paneId);
+    splitFocused(orientation);
+}
+
+void SessionManager::closePane(int paneId)
+{
+    focusPane(paneId);
+    closeFocusedPane();
+}
+
 void SessionManager::closeFocusedPane()
 {
     Tab *tab = currentTab();

@@ -22,6 +22,10 @@ Window {
     property int renamingIndex: -1
     property string renameDraft: ""
     property var termViews: ({})
+    property bool menuOpen: false
+    property int menuTab: -1
+    property int menuPane: 0
+    property bool menuHasSelection: false
     visible: false
     color: controls.overlayMode ? "transparent"
         : (settings.backgroundMode === "image" ? "#000000" : settings.background)
@@ -67,7 +71,7 @@ Window {
     }
 
     function focusCurrentTerminal() {
-        if (controls.settingsOpen || renamingIndex >= 0)
+        if (controls.settingsOpen || renamingIndex >= 0 || menuOpen)
             return;
         Qt.callLater(() => {
             const pane = root.termViews[sessions.focusedPaneId];
@@ -93,6 +97,60 @@ Window {
     function cancelRename() {
         renamingIndex = -1;
         renameDraft = "";
+        focusCurrentTerminal();
+    }
+
+    function tabTitle(index) {
+        if (!sessions.tabs[index])
+            return "Shell " + (index + 1);
+        return sessions.tabs[index].title || ("Shell " + (index + 1));
+    }
+
+    function openContextMenu(tabIndex, paneId, x, y) {
+        menuTab = tabIndex;
+        menuPane = paneId;
+        const view = root.termViews[paneId];
+        menuHasSelection = !!(view && view.hasSelection);
+        menuOpen = true;
+        const menuW = contextMenu.width;
+        const menuH = contextMenu.height;
+        contextMenu.x = Math.max(8, Math.min(x, drawer.width - menuW - 8));
+        contextMenu.y = Math.max(8, Math.min(y, drawer.height - menuH - 8));
+    }
+
+    function closeContextMenu() {
+        if (!menuOpen)
+            return;
+        menuOpen = false;
+        focusCurrentTerminal();
+    }
+
+    function runMenuAction(action) {
+        const tabIndex = menuTab;
+        const paneId = menuPane;
+        const view = root.termViews[paneId];
+        menuOpen = false;
+        if (action === "newTab") {
+            sessions.addSession();
+        } else if (action === "renameTab") {
+            sessions.currentIndex = tabIndex;
+            beginRename(tabIndex, tabTitle(tabIndex));
+            return;
+        } else if (action === "closeTab") {
+            sessions.closeSession(tabIndex);
+        } else if (action === "copy") {
+            if (view)
+                view.copySelection();
+        } else if (action === "paste") {
+            if (view)
+                view.pasteClipboard();
+        } else if (action === "splitVertical") {
+            sessions.splitPane(paneId, "vertical");
+        } else if (action === "splitHorizontal") {
+            sessions.splitPane(paneId, "horizontal");
+        } else if (action === "closeWindow") {
+            sessions.closePane(paneId);
+        }
         focusCurrentTerminal();
     }
 
@@ -314,7 +372,14 @@ Window {
             bridge: leafPane.node && leafPane.node.bridge ? leafPane.node.bridge : null
             background: settings.background
             font: settings.font
-            focus: leafPane.paneFocused && !controls.settingsOpen && root.renamingIndex < 0
+            focus: leafPane.paneFocused && !controls.settingsOpen && root.renamingIndex < 0 && !root.menuOpen
+            onContextMenuRequested: (x, y) => {
+                if (!leafPane.node)
+                    return;
+                sessions.focusPane(leafPane.node.id);
+                const point = term.mapToItem(drawer, x, y);
+                root.openContextMenu(leafPane.tabIndex, leafPane.node.id, point.x, point.y);
+            }
             onActiveFocusChanged: {
                 if (activeFocus && leafPane.node)
                     sessions.focusPane(leafPane.node.id);
@@ -563,7 +628,17 @@ Window {
                             anchors.fill: parent
                             anchors.rightMargin: 20
                             enabled: root.renamingIndex !== modelData.index
-                            onClicked: sessions.currentIndex = modelData.index
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            onClicked: (mouse) => {
+                                if (mouse.button === Qt.RightButton) {
+                                    sessions.currentIndex = modelData.index;
+                                    const paneId = sessions.tabs[modelData.index] ? sessions.tabs[modelData.index].focusedId : 0;
+                                    const point = tab.mapToItem(drawer, mouse.x, mouse.y);
+                                    root.openContextMenu(modelData.index, paneId, point.x, point.y);
+                                    return;
+                                }
+                                sessions.currentIndex = modelData.index;
+                            }
                             onDoubleClicked: root.beginRename(modelData.index, modelData.title || ("Shell " + (modelData.index + 1)))
                         }
                     }
@@ -699,6 +774,119 @@ Window {
         }
 
         MouseArea {
+            anchors.fill: parent
+            visible: root.menuOpen
+            z: 19
+            onClicked: root.closeContextMenu()
+            onPressed: root.closeContextMenu()
+        }
+
+        Rectangle {
+            id: contextMenu
+            visible: root.menuOpen
+            z: 20
+            width: 196
+            height: Math.max(268, menuColumn.implicitHeight + 12)
+            radius: 6
+            color: "#1a1b26"
+            border.color: "#313244"
+            border.width: 1
+
+            Column {
+                id: menuColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 6
+                spacing: 2
+
+                Text {
+                    leftPadding: 8
+                    topPadding: 4
+                    bottomPadding: 2
+                    text: "Tab"
+                    color: "#7aa2f7"
+                    font.pixelSize: 10
+                }
+                Repeater {
+                    model: [
+                        { action: "newTab", label: "New tab", enabled: true },
+                        { action: "renameTab", label: "Rename tab", enabled: true },
+                        { action: "closeTab", label: "Close tab", enabled: true }
+                    ]
+                    delegate: Rectangle {
+                        required property var modelData
+                        width: menuColumn.width
+                        height: 26
+                        radius: 4
+                        color: tabMenuHover.containsMouse ? "#313244" : "transparent"
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.label
+                            color: "#c0caf5"
+                            font.pixelSize: 12
+                        }
+                        MouseArea {
+                            id: tabMenuHover
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.runMenuAction(modelData.action)
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: menuColumn.width
+                    height: 1
+                    color: "#313244"
+                }
+                Text {
+                    leftPadding: 8
+                    topPadding: 4
+                    bottomPadding: 2
+                    text: "Window"
+                    color: "#7aa2f7"
+                    font.pixelSize: 10
+                }
+                Repeater {
+                    model: [
+                        { action: "copy", label: "Copy", enabled: root.menuHasSelection },
+                        { action: "paste", label: "Paste", enabled: true },
+                        { action: "splitVertical", label: "Split vertically", enabled: true },
+                        { action: "splitHorizontal", label: "Split horizontally", enabled: true },
+                        { action: "closeWindow", label: "Close window", enabled: true }
+                    ]
+                    delegate: Rectangle {
+                        required property var modelData
+                        width: menuColumn.width
+                        height: 26
+                        radius: 4
+                        color: windowMenuHover.containsMouse && modelData.enabled ? "#313244" : "transparent"
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.label
+                            color: modelData.enabled ? "#c0caf5" : "#565f89"
+                            font.pixelSize: 12
+                        }
+                        MouseArea {
+                            id: windowMenuHover
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: modelData.enabled
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.runMenuAction(modelData.action)
+                        }
+                    }
+                }
+            }
+        }
+
+        MouseArea {
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.bottom: parent.bottom
@@ -780,7 +968,13 @@ Window {
 
     Shortcut {
         sequence: "Esc"
-        enabled: controls.settingsOpen && !(settingsLoader.item && settingsLoader.item.capturingShortcut)
+        enabled: root.menuOpen
+        onActivated: root.closeContextMenu()
+    }
+
+    Shortcut {
+        sequence: "Esc"
+        enabled: controls.settingsOpen && !root.menuOpen && !(settingsLoader.item && settingsLoader.item.capturingShortcut)
         onActivated: controls.closeSettings()
     }
 

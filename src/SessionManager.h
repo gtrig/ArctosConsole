@@ -37,7 +37,9 @@ public:
     Q_INVOKABLE VTermBridge *bridgeAt(int index) const;
     Q_INVOKABLE void focusPane(int paneId);
     Q_INVOKABLE void splitFocused(const QString &orientation);
+    Q_INVOKABLE void splitPane(int paneId, const QString &orientation);
     Q_INVOKABLE void closeFocusedPane();
+    Q_INVOKABLE void closePane(int paneId);
     Q_INVOKABLE void setSplitRatio(int splitId, qreal ratio);
 
 signals:
