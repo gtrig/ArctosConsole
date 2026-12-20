@@ -11,6 +11,7 @@ struct Cell {
     QString text;
     QColor fg;
     QColor bg;
+    int width = 1;
 };
 
 // Wraps a VTerm instance: feeds it bytes from the pty and exposes the screen
@@ -48,10 +49,13 @@ public:
     void setHistoryLines(int lines);
 
     void resize(int rows, int cols);
+    void refreshDefaultColors();
 
     Q_INVOKABLE void start();
+    Q_INVOKABLE void restart();
     Q_INVOKABLE void sendKey(int key, int mods, const QString &text = QString());
     Q_INVOKABLE void writeText(const QString &text);
+    Q_INVOKABLE void pasteText(const QString &text);
 
     VTerm *vterm() const { return m_vt; }
 
@@ -61,12 +65,15 @@ signals:
     void titleChanged();
     void scrollChanged();
     void historyLinesChanged();
+    void screenChanged();
 
 private:
     void feed(const char *data, int len);
     void drainOutput();
     void scanTitle(const char *data, size_t len);
     void setCursorVisible(bool visible);
+    void scheduleRefresh();
+    void flushRefresh();
 
     enum ScanState { ScanText, ScanEsc, ScanOsc, ScanTitle, ScanTitleEnd };
     QColor colorOf(const VTermColor &c) const;
@@ -85,4 +92,10 @@ private:
     int m_scrollOffset = 0;
     QVector<QVector<Cell>> m_history;
     int m_historyCap = 1000;
+    QColor m_defaultFg{255, 255, 255};
+    QColor m_defaultBg{26, 27, 38};
+    bool m_refreshQueued = false;
+    int m_lastRows = -1;
+    int m_lastCols = -1;
+    int m_lastHistory = -1;
 };

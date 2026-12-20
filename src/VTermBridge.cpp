@@ -2,6 +2,7 @@
 #include "Pty.h"
 
 #include <QColor>
+#include <QMetaObject>
 #include <QSettings>
 
 VTermBridge::VTermBridge(QObject *parent)
@@ -26,11 +27,10 @@ VTermBridge::VTermBridge(QObject *parent)
     // (e.g. DEC 2004 bracketed paste) through the callback struct, which
     // emptied the screen; titles are parsed from the raw pty bytes instead.
 
-    const QSettings cfg(QStringLiteral("ArctosWebLabs"), QStringLiteral("arctosconsole"));
-    const QColor bg = cfg.value(QStringLiteral("background"), QColor(26, 27, 38)).value<QColor>();
+    refreshDefaultColors();
     VTermColor fg, vtBg;
-    vterm_color_rgb(&fg, 255, 255, 255);
-    vterm_color_rgb(&vtBg, bg.red(), bg.green(), bg.blue());
+    vterm_color_rgb(&fg, m_defaultFg.red(), m_defaultFg.green(), m_defaultFg.blue());
+    vterm_color_rgb(&vtBg, m_defaultBg.red(), m_defaultBg.green(), m_defaultBg.blue());
     vterm_state_set_default_colors(m_state, &fg, &vtBg);
 
     m_pty = new Pty(this);
@@ -54,15 +54,49 @@ VTermBridge::~VTermBridge()
 
 void VTermBridge::start()
 {
+    if (m_title.isEmpty()) {
+        const QString shell = QSettings(QStringLiteral("ArctosWebLabs"), QStringLiteral("arctosconsole"))
+                                  .value(QStringLiteral("shell"), QStringLiteral("/bin/zsh"))
+                                  .toString();
+        m_title = shell.section(QLatin1Char('/'), -1);
+        if (m_title.isEmpty())
+            m_title = QStringLiteral("shell");
+        emit titleChanged();
+    }
     m_pty->start();
+}
+
+void VTermBridge::restart()
+{
+    m_pty->stop();
+    m_history.clear();
+    m_scrollOffset = 0;
+    m_title.clear();
+    vterm_screen_reset(m_screen, 1);
+    start();
+    emit geometryChanged();
+    emit cursorChanged();
+    emit scrollChanged();
+}
+
+void VTermBridge::refreshDefaultColors()
+{
+    const QSettings cfg(QStringLiteral("ArctosWebLabs"), QStringLiteral("arctosconsole"));
+    m_defaultBg = cfg.value(QStringLiteral("background"), QColor(26, 27, 38)).value<QColor>();
+    m_defaultFg = cfg.value(QStringLiteral("foreground"), QColor(255, 255, 255)).value<QColor>();
 }
 
 void VTermBridge::resize(int rows, int cols)
 {
     // Resize both the vterm screen and the pty winsize; the ioctl sends
     // SIGWINCH to the shell so bash redraws its prompt after the screen reset.
+    if (rows <= 0 || cols <= 0)
+        return;
+    if (rows == this->rows() && cols == this->cols())
+        return;
     vterm_set_size(m_vt, rows, cols);
     m_pty->resize(rows, cols);
+    scheduleRefresh();
 }
 
 void VTermBridge::feed(const char *data, int len)
@@ -71,20 +105,47 @@ void VTermBridge::feed(const char *data, int len)
     vterm_input_write(m_vt, data, size_t(len));
     drainOutput();
     m_scrollOffset = qBound(0, m_scrollOffset, qMax(0, totalLines() - rows()));
-    emit geometryChanged();
+    scheduleRefresh();
+}
+
+void VTermBridge::scheduleRefresh()
+{
+    if (m_refreshQueued)
+        return;
+    m_refreshQueued = true;
+    QMetaObject::invokeMethod(this, [this] { flushRefresh(); }, Qt::QueuedConnection);
+}
+
+void VTermBridge::flushRefresh()
+{
+    m_refreshQueued = false;
+    refreshDefaultColors();
+    const int hist = m_history.size();
+    const int r = rows();
+    const int c = cols();
+    if (hist != m_lastHistory || r != m_lastRows || c != m_lastCols) {
+        m_lastHistory = hist;
+        m_lastRows = r;
+        m_lastCols = c;
+        emit geometryChanged();
+    }
+    emit screenChanged();
     emit cursorChanged();
     emit scrollChanged();
 }
 
 void VTermBridge::drainOutput()
 {
-    const size_t avail = vterm_output_get_buffer_current(m_vt);
-    if (avail == 0)
-        return;
     char buf[4096];
-    const size_t n = vterm_output_read(m_vt, buf, int(qMin(size_t(4096), avail)));
-    if (n > 0)
+    while (true) {
+        const size_t avail = vterm_output_get_buffer_current(m_vt);
+        if (avail == 0)
+            return;
+        const size_t n = vterm_output_read(m_vt, buf, int(qMin(size_t(4096), avail)));
+        if (n == 0)
+            return;
         m_pty->write(buf, int(n));
+    }
 }
 
 // Scan raw pty bytes for OSC title sequences (ESC ] 0;title BEL or ESC ] 0;title ESC \)
@@ -164,14 +225,19 @@ Cell VTermBridge::cell(int row, int col) const
     }
 
     VTermScreenCell c {};
-    vterm_screen_get_cell(m_screen, {row - m_history.size(), col}, &c);
+    vterm_screen_get_cell(m_screen, {row - int(m_history.size()), col}, &c);
 
     Cell out;
-    out.text = c.chars[0] ? QString::fromUcs4(c.chars, 1) : QString();
+    int len = 0;
+    while (len < VTERM_MAX_CHARS_PER_CELL && c.chars[len])
+        ++len;
+    out.text = len > 0 ? QString::fromUcs4(reinterpret_cast<const char32_t *>(c.chars), len) : QString();
     out.fg = colorOf(c.fg);
     out.bg = colorOf(c.bg);
+    out.width = c.width > 0 ? c.width : 1;
     return out;
 }
+
 
 int VTermBridge::totalLines() const
 {
@@ -193,8 +259,12 @@ int VTermBridge::scrollOffset() const
 void VTermBridge::setScrollOffset(int offset)
 {
     const int max = qMax(0, totalLines() - rows());
-    m_scrollOffset = qBound(0, offset, max);
+    const int next = qBound(0, offset, max);
+    if (m_scrollOffset == next)
+        return;
+    m_scrollOffset = next;
     emit scrollChanged();
+    emit screenChanged();
 }
 
 void VTermBridge::setHistoryLines(int lines)
@@ -214,9 +284,10 @@ int VTermBridge::sbPush(int cols, const VTermScreenCell *cells, void *user)
         while (len < VTERM_MAX_CHARS_PER_CELL && c.chars[len])
             ++len;
         Cell out;
-        out.text = len > 0 ? QString::fromUcs4(c.chars, len) : QString();
+        out.text = len > 0 ? QString::fromUcs4(reinterpret_cast<const char32_t *>(c.chars), len) : QString();
         out.fg = self->colorOf(c.fg);
         out.bg = self->colorOf(c.bg);
+        out.width = c.width > 0 ? c.width : 1;
         line.append(out);
     }
     if (self->m_history.size() >= self->m_historyCap)
@@ -253,11 +324,7 @@ int VTermBridge::sbClear(void *user)
 QColor VTermBridge::colorOf(const VTermColor &c) const
 {
     if (c.type & VTERM_COLOR_DEFAULT_MASK)
-        return (c.type & VTERM_COLOR_DEFAULT_FG)
-            ? QColor(255, 255, 255)
-            : QSettings(QStringLiteral("ArctosWebLabs"), QStringLiteral("arctosconsole"))
-                  .value(QStringLiteral("background"), QColor(26, 27, 38))
-                  .value<QColor>();
+        return (c.type & VTERM_COLOR_DEFAULT_FG) ? m_defaultFg : m_defaultBg;
     VTermColor col = c;
     vterm_state_convert_color_to_rgb(m_state, &col);
     if (VTERM_COLOR_IS_INDEXED(&col)) {
@@ -311,6 +378,18 @@ void VTermBridge::writeText(const QString &text)
 {
     const QByteArray utf8 = text.toUtf8();
     m_pty->write(utf8.constData(), utf8.size());
+}
+
+void VTermBridge::pasteText(const QString &text)
+{
+    if (text.isEmpty())
+        return;
+    QString normalized = text;
+    normalized.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    normalized.replace(QLatin1Char('\r'), QLatin1Char('\n'));
+    // Bracketed paste keeps shells from executing intermediate newlines
+    // until the paste is complete.
+    writeText(QStringLiteral("\x1b[200~") + normalized + QStringLiteral("\x1b[201~"));
 }
 
 void VTermBridge::setCursorVisible(bool visible)

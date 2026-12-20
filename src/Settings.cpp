@@ -1,17 +1,109 @@
 #include "Settings.h"
 
+#include <QCoreApplication>
+#include <QDir>
+#include <QFontDatabase>
+#include <QKeySequence>
+#include <QRawFont>
 #include <QSettings>
+#include <QStringList>
 
 static QSettings store()
 {
     return QSettings(QStringLiteral("ArctosWebLabs"), QStringLiteral("arctosconsole"));
 }
 
+static int clampPercent(int percent)
+{
+    return qBound(10, percent, 100);
+}
+
+static int clampFixed(int value)
+{
+    return qMax(200, value);
+}
+
+void Settings::loadBundledFonts()
+{
+    QStringList dirs = {
+        QCoreApplication::applicationDirPath() + QStringLiteral("/fonts"),
+        QCoreApplication::applicationDirPath() + QStringLiteral("/../fonts"),
+        QStringLiteral("/usr/share/arctosconsole/fonts"),
+        QDir::homePath() + QStringLiteral("/.local/share/fonts/ArctosConsole"),
+    };
+    for (const QString &dirPath : dirs) {
+        const QDir dir(dirPath);
+        const QStringList files = dir.entryList({QStringLiteral("*.ttf"), QStringLiteral("*.otf")}, QDir::Files);
+        for (const QString &file : files)
+            QFontDatabase::addApplicationFont(dir.filePath(file));
+    }
+}
+
+static bool fontHasPowerline(const QString &family)
+{
+    QFont font(family);
+    font.setPixelSize(14);
+    return QRawFont::fromFont(font).supportsCharacter(0xE0B0);
+}
+
+QStringList Settings::collectFontFamilies() const
+{
+    QStringList families;
+    const QStringList preferred = {
+        QStringLiteral("MesloLGS NF"),
+        QStringLiteral("MesloLGS Nerd Font"),
+        QStringLiteral("Ubuntu Mono"),
+        QStringLiteral("Ubuntu Sans Mono"),
+        QStringLiteral("DejaVu Sans Mono"),
+        QStringLiteral("Noto Sans Mono"),
+        QStringLiteral("Noto Sans Mono CJK SC"),
+        QStringLiteral("Liberation Mono"),
+        QStringLiteral("FreeMono"),
+        QStringLiteral("Noto Mono"),
+        QStringLiteral("Courier New"),
+        QStringLiteral("Monospace"),
+    };
+
+    const QStringList installed = QFontDatabase::families();
+    auto addFamily = [&](const QString &family) {
+        if (family.isEmpty() || families.contains(family))
+            return;
+        if (!installed.contains(family) && family != QLatin1String("Monospace"))
+            return;
+        families.append(family);
+    };
+
+    for (const QString &family : preferred)
+        addFamily(family);
+
+    for (const QString &family : installed) {
+        const bool mono = QFontDatabase::isFixedPitch(family)
+            || family.contains(QLatin1String("Mono"), Qt::CaseInsensitive)
+            || family.contains(QLatin1String("Nerd"), Qt::CaseInsensitive)
+            || family.contains(QLatin1String("Powerline"), Qt::CaseInsensitive)
+            || family.contains(QLatin1String("Code"), Qt::CaseInsensitive)
+            || family.contains(QLatin1String("Console"), Qt::CaseInsensitive);
+        if (mono)
+            addFamily(family);
+    }
+    return families;
+}
+
 Settings::Settings(QObject *parent)
     : QObject(parent)
 {
+    m_fontFamilies = collectFontFamilies();
+
     QSettings settings(QStringLiteral("ArctosWebLabs"), QStringLiteral("arctosconsole"));
     m_fontFamily = settings.value(QStringLiteral("fontFamily"), m_fontFamily).toString();
+    if (!m_fontFamilies.contains(m_fontFamily) && !m_fontFamilies.isEmpty())
+        m_fontFamily = m_fontFamilies.first();
+    // Powerlevel10k/zsh prompts need Powerline or Nerd glyphs. Prefer a bundled
+    // face when the saved family cannot draw those separators.
+    if (!fontHasPowerline(m_fontFamily) && m_fontFamilies.contains(QStringLiteral("MesloLGS NF"))) {
+        m_fontFamily = QStringLiteral("MesloLGS NF");
+        settings.setValue(QStringLiteral("fontFamily"), m_fontFamily);
+    }
     m_fontPixelSize = settings.value(QStringLiteral("fontPixelSize"), m_fontPixelSize).toInt();
     m_historyLines = settings.value(QStringLiteral("historyLines"), m_historyLines).toInt();
     if (m_shell.isEmpty())
@@ -20,10 +112,13 @@ Settings::Settings(QObject *parent)
     m_backgroundImage = settings.value(QStringLiteral("backgroundImage"), m_backgroundImage).toString();
     m_backgroundOpacity = settings.value(QStringLiteral("backgroundOpacity"), m_backgroundOpacity).toInt();
     m_drawerSizeMode = settings.value(QStringLiteral("drawerSizeMode"), m_drawerSizeMode).toString();
-    m_drawerFixedHeight = settings.value(QStringLiteral("drawerFixedHeight"), m_drawerFixedHeight).toInt();
-    m_drawerPercentHeight = settings.value(QStringLiteral("drawerPercentHeight"), m_drawerPercentHeight).toInt();
-    m_drawerFixedWidth = settings.value(QStringLiteral("drawerFixedWidth"), m_drawerFixedWidth).toInt();
-    m_drawerPercentWidth = settings.value(QStringLiteral("drawerPercentWidth"), m_drawerPercentWidth).toInt();
+    if (m_drawerSizeMode != QLatin1String("percent"))
+        m_drawerSizeMode = QStringLiteral("fixed");
+    m_drawerFixedHeight = clampFixed(settings.value(QStringLiteral("drawerFixedHeight"), m_drawerFixedHeight).toInt());
+    m_drawerPercentHeight = clampPercent(settings.value(QStringLiteral("drawerPercentHeight"), m_drawerPercentHeight).toInt());
+    m_drawerFixedWidth = clampFixed(settings.value(QStringLiteral("drawerFixedWidth"), m_drawerFixedWidth).toInt());
+    m_drawerPercentWidth = clampPercent(settings.value(QStringLiteral("drawerPercentWidth"), m_drawerPercentWidth).toInt());
+    m_toggleShortcut = settings.value(QStringLiteral("toggleShortcut"), m_toggleShortcut).toString();
     m_foreground = settings.value(QStringLiteral("foreground"), QColor(255, 255, 255)).value<QColor>();
     m_background = settings.value(QStringLiteral("background"), QColor(26, 27, 38)).value<QColor>();
 }
@@ -40,6 +135,7 @@ int Settings::drawerFixedHeight() const { return m_drawerFixedHeight; }
 int Settings::drawerPercentHeight() const { return m_drawerPercentHeight; }
 int Settings::drawerFixedWidth() const { return m_drawerFixedWidth; }
 int Settings::drawerPercentWidth() const { return m_drawerPercentWidth; }
+QString Settings::toggleShortcut() const { return m_toggleShortcut; }
 QColor Settings::foreground() const { return m_foreground; }
 QColor Settings::background() const { return m_background; }
 
@@ -108,15 +204,18 @@ void Settings::setBackgroundOpacity(int opacity)
 
 void Settings::setDrawerSizeMode(const QString &mode)
 {
-    if (m_drawerSizeMode == mode)
+    const QString next = mode == QLatin1String("percent") ? QStringLiteral("percent")
+                                                         : QStringLiteral("fixed");
+    if (m_drawerSizeMode == next)
         return;
-    m_drawerSizeMode = mode;
-    store().setValue(QStringLiteral("drawerSizeMode"), mode);
+    m_drawerSizeMode = next;
+    store().setValue(QStringLiteral("drawerSizeMode"), m_drawerSizeMode);
     emit settingsChanged();
 }
 
 void Settings::setDrawerFixedHeight(int height)
 {
+    height = clampFixed(height);
     if (m_drawerFixedHeight == height)
         return;
     m_drawerFixedHeight = height;
@@ -126,6 +225,7 @@ void Settings::setDrawerFixedHeight(int height)
 
 void Settings::setDrawerPercentHeight(int percent)
 {
+    percent = clampPercent(percent);
     if (m_drawerPercentHeight == percent)
         return;
     m_drawerPercentHeight = percent;
@@ -135,6 +235,7 @@ void Settings::setDrawerPercentHeight(int percent)
 
 void Settings::setDrawerFixedWidth(int width)
 {
+    width = clampFixed(width);
     if (m_drawerFixedWidth == width)
         return;
     m_drawerFixedWidth = width;
@@ -144,10 +245,22 @@ void Settings::setDrawerFixedWidth(int width)
 
 void Settings::setDrawerPercentWidth(int percent)
 {
+    percent = clampPercent(percent);
     if (m_drawerPercentWidth == percent)
         return;
     m_drawerPercentWidth = percent;
     store().setValue(QStringLiteral("drawerPercentWidth"), percent);
+    emit settingsChanged();
+}
+
+void Settings::setToggleShortcut(const QString &shortcut)
+{
+    const QKeySequence seq(shortcut.trimmed());
+    const QString next = seq.isEmpty() ? QStringLiteral("F12") : seq.toString(QKeySequence::PortableText);
+    if (m_toggleShortcut == next)
+        return;
+    m_toggleShortcut = next;
+    store().setValue(QStringLiteral("toggleShortcut"), m_toggleShortcut);
     emit settingsChanged();
 }
 
@@ -171,7 +284,90 @@ void Settings::setBackground(const QColor &color)
 
 QFont Settings::font() const
 {
-    QFont font(m_fontFamily);
+    QFont font;
+    font.setFamilies({m_fontFamily,
+                      QStringLiteral("MesloLGS NF"),
+                      QStringLiteral("PowerlineSymbols"),
+                      QStringLiteral("Noto Sans Symbols"),
+                      QStringLiteral("Noto Sans Symbols2"),
+                      QStringLiteral("Noto Sans Mono"),
+                      QStringLiteral("DejaVu Sans Mono"),
+                      QStringLiteral("Ubuntu Mono")});
     font.setPixelSize(m_fontPixelSize);
+    font.setStyleHint(QFont::Monospace);
+    font.setFixedPitch(true);
     return font;
+}
+
+static int shortcutModifiers(int modifiers)
+{
+    return modifiers & (Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
+}
+
+QString Settings::shortcutFromKey(int key, int modifiers) const
+{
+    if (key == Qt::Key_Control || key == Qt::Key_Shift || key == Qt::Key_Alt || key == Qt::Key_Meta
+        || key == Qt::Key_AltGr || key == Qt::Key_Super_L || key == Qt::Key_Super_R
+        || key == Qt::Key_Hyper_L || key == Qt::Key_Hyper_R)
+        return QString();
+    const QKeySequence seq{QKeyCombination(Qt::KeyboardModifiers(shortcutModifiers(modifiers)), Qt::Key(key))};
+    return seq.toString(QKeySequence::PortableText);
+}
+
+QString Settings::shortcutPreview(int modifiers) const
+{
+    const int mods = shortcutModifiers(modifiers);
+    if (mods == 0)
+        return QString();
+    QStringList parts;
+    if (mods & Qt::ControlModifier)
+        parts.append(QStringLiteral("Ctrl"));
+    if (mods & Qt::AltModifier)
+        parts.append(QStringLiteral("Alt"));
+    if (mods & Qt::ShiftModifier)
+        parts.append(QStringLiteral("Shift"));
+    if (mods & Qt::MetaModifier)
+        parts.append(QStringLiteral("Meta"));
+    return parts.join(QLatin1Char('+')) + QLatin1Char('+');
+}
+
+bool Settings::shortcutMatches(int key, int modifiers, const QString &shortcut) const
+{
+    const QString pressed = shortcutFromKey(key, modifiers);
+    if (pressed.isEmpty() || shortcut.isEmpty())
+        return false;
+    return QKeySequence(pressed) == QKeySequence(shortcut);
+}
+
+int Settings::resolvedWidth(int screenWidth) const
+{
+    const int screen = qMax(200, screenWidth);
+    const int raw = m_drawerSizeMode == QLatin1String("percent")
+        ? qRound(screen * m_drawerPercentWidth / 100.0)
+        : m_drawerFixedWidth;
+    return qBound(200, raw, screen);
+}
+
+int Settings::resolvedHeight(int screenHeight) const
+{
+    const int screen = qMax(200, screenHeight);
+    const int raw = m_drawerSizeMode == QLatin1String("percent")
+        ? qRound(screen * m_drawerPercentHeight / 100.0)
+        : m_drawerFixedHeight;
+    return qBound(200, raw, screen);
+}
+
+void Settings::setDrawerPixelSize(int width, int height, int screenWidth, int screenHeight)
+{
+    const int screenW = qMax(200, screenWidth);
+    const int screenH = qMax(200, screenHeight);
+    width = qBound(200, width, screenW);
+    height = qBound(200, height, screenH);
+    if (m_drawerSizeMode == QLatin1String("percent")) {
+        setDrawerPercentWidth(qRound(100.0 * width / screenW));
+        setDrawerPercentHeight(qRound(100.0 * height / screenH));
+        return;
+    }
+    setDrawerFixedWidth(width);
+    setDrawerFixedHeight(height);
 }
