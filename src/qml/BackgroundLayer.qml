@@ -63,17 +63,18 @@ Item {
             fillMode: Image.PreserveAspectCrop
             visible: root.imageMode
         }
+        // Frosted clouds: large soft blobs that the blur pass melts into a milky veil.
         Repeater {
-            model: (!root.imageMode && (root.effect === "frosted" || root.effect === "clear")) ? 7 : 0
+            model: (!root.imageMode && (root.effect === "frosted" || root.effect === "clear")) ? 6 : 0
             delegate: Rectangle {
                 required property int index
-                width: plate.width * 0.55
-                height: 36 + index * 16
+                width: plate.width * 0.7
+                height: 120 + index * 22
                 radius: height / 2
-                rotation: -16
-                x: index * plate.width / 8 - 30
-                y: index * plate.height / 8
-                color: Qt.rgba(1, 1, 1, root.effect === "frosted" ? 0.10 + root.amount * 0.14 : 0.06 + root.amount * 0.10)
+                rotation: -18
+                x: index * plate.width / 7 - plate.width * 0.1
+                y: index * plate.height / 7
+                color: Qt.rgba(1, 1, 1, root.effect === "frosted" ? 0.12 + root.amount * 0.18 : 0.07 + root.amount * 0.12)
             }
         }
     }
@@ -102,47 +103,66 @@ Item {
                 ctx.drawImage(warpImage, (width - dw) / 2, (height - dh) / 2, dw, dh);
             }
 
-            // Wavy vertical light columns: light bending through rippled glass.
-            function wavyColumn(cx, halfW, phase, amp, freq) {
+            // Wavy band path: top and bottom edges sine-warped, filled as one shape.
+            function wavyBand(y, h, amp, freq, phase) {
                 ctx.beginPath();
-                const steps = 36;
+                const steps = 44;
                 for (let i = 0; i <= steps; ++i) {
-                    const y = -24 + i * (height + 48) / steps;
-                    const x = cx + Math.sin(y * freq + phase) * amp;
+                    const t = i / steps;
+                    const x = t * width;
+                    const yy = y + Math.sin(t * Math.PI * 2 * freq + phase) * amp;
                     if (i === 0)
-                        ctx.moveTo(x - halfW, y);
+                        ctx.moveTo(x, yy);
                     else
-                        ctx.lineTo(x - halfW, y);
+                        ctx.lineTo(x, yy);
                 }
                 for (let i = steps; i >= 0; --i) {
-                    const y = -24 + i * (height + 48) / steps;
-                    const x = cx + Math.sin(y * freq + phase + 0.7) * amp;
-                    ctx.lineTo(x + halfW, y);
+                    const t = i / steps;
+                    ctx.lineTo(t * width, y + h + Math.sin(t * Math.PI * 2 * freq + phase + 0.9) * amp);
                 }
                 ctx.closePath();
-                const grad = ctx.createLinearGradient(0, 0, 0, height);
-                grad.addColorStop(0, "rgba(255,255,255,0)");
-                grad.addColorStop(0.5, "rgba(255,255,255," + (0.10 + root.amount * 0.24) + ")");
-                grad.addColorStop(1, "rgba(255,255,255,0)");
-                ctx.fillStyle = grad;
-                ctx.fill();
             }
 
             if (root.effect === "refraction") {
-                wavyColumn(width * 0.10, 26, 0.4, 8 + root.amount * 26, 0.010);
-                wavyColumn(width * 0.30, 18, 2.2, 8 + root.amount * 26, 0.014);
-                wavyColumn(width * 0.52, 30, 4.1, 8 + root.amount * 26, 0.008);
-                wavyColumn(width * 0.72, 20, 1.3, 8 + root.amount * 26, 0.016);
-                wavyColumn(width * 0.92, 24, 3.0, 8 + root.amount * 26, 0.011);
+                // Light bands bending through rippled glass: bright core plus thin chromatic fringes.
+                const bands = 8;
+                for (let i = 0; i < bands; ++i) {
+                    const y = height * (0.05 + i * 0.12);
+                    const h = 26 + (i % 3) * 12;
+                    const amp = 7 + root.amount * 16;
+                    const freq = 1.1 + i * 0.35;
+                    const phase = i * 1.7;
+                    wavyBand(y, h, amp, freq, phase);
+                    const grad = ctx.createLinearGradient(0, y - 10, 0, y + h + 10);
+                    grad.addColorStop(0, "rgba(255,255,255,0)");
+                    grad.addColorStop(0.5, "rgba(255,255,255," + (0.16 + root.amount * 0.30) + ")");
+                    grad.addColorStop(1, "rgba(255,255,255,0)");
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+                    // Chromatic fringe: thin cyan above, magenta below the band core.
+                    ctx.save();
+                    ctx.translate(0, -5);
+                    wavyBand(y, 3, amp, freq, phase);
+                    ctx.fillStyle = "rgba(80,220,255," + (0.10 + root.amount * 0.22) + ")";
+                    ctx.fill();
+                    ctx.restore();
+                    ctx.save();
+                    ctx.translate(0, 5);
+                    wavyBand(y + h - 3, 3, amp, freq, phase);
+                    ctx.fillStyle = "rgba(255,90,170," + (0.10 + root.amount * 0.22) + ")";
+                    ctx.fill();
+                    ctx.restore();
+                }
             } else {
-                // Concentric soft rings: ripples radiating from the centre.
+                // Concentric rings with a bright core and a soft dark trough for depth.
                 const cx = width / 2;
                 const cy = height / 2;
-                for (let ring = 0; ring < 8; ++ring) {
-                    const base = 44 + ring * 58;
-                    const grad = ctx.createRadialGradient(cx, cy, Math.max(0, base - 22), cx, cy, base + 22);
+                for (let ring = 0; ring < 9; ++ring) {
+                    const base = 40 + ring * 56;
+                    const grad = ctx.createRadialGradient(cx, cy, Math.max(0, base - 18), cx, cy, base + 18);
                     grad.addColorStop(0, "rgba(255,255,255,0)");
-                    grad.addColorStop(0.5, "rgba(255,255,255," + (0.08 + root.amount * 0.20) + ")");
+                    grad.addColorStop(0.45, "rgba(255,255,255," + (0.12 + root.amount * 0.26) + ")");
+                    grad.addColorStop(0.62, "rgba(20,22,34," + (0.05 + root.amount * 0.10) + ")");
                     grad.addColorStop(1, "rgba(255,255,255,0)");
                     ctx.fillStyle = grad;
                     ctx.fillRect(0, 0, width, height);
@@ -210,7 +230,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: root.effect === "frosted"
-        color: Qt.rgba(1, 1, 1, 0.06 + root.amount * 0.12)
+        color: Qt.rgba(1, 1, 1, 0.08 + root.amount * 0.16)
     }
 
     Rectangle {
@@ -222,7 +242,7 @@ Item {
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: Qt.rgba(1, 1, 1, (root.effect === "clear" ? 0.24 : 0.14) + root.amount * 0.20)
+                color: Qt.rgba(1, 1, 1, (root.effect === "clear" ? 0.26 : 0.15) + root.amount * 0.24)
             }
             GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
         }
@@ -233,7 +253,7 @@ Item {
         visible: root.effect === "clear" || root.effect === "frosted"
         color: "transparent"
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.18 + root.amount * 0.22)
+        border.color: Qt.rgba(1, 1, 1, 0.20 + root.amount * 0.26)
     }
 
     Canvas {
@@ -311,14 +331,14 @@ Item {
         id: scanPaint
         anchors.fill: parent
         visible: root.effect === "scanlines"
-        opacity: 0.5 + root.amount * 0.5
+        opacity: 0.55 + root.amount * 0.45
         onPaint: {
             const ctx = getContext("2d");
             ctx.clearRect(0, 0, width, height);
             const period = 24;
             function wave(x0, y0, w, h, amp, freq, phase) {
                 ctx.beginPath();
-                const steps = 40;
+                const steps = 44;
                 for (let i = 0; i <= steps; ++i) {
                     const t = i / steps;
                     const x = x0 + t * w;
@@ -331,20 +351,19 @@ Item {
                 for (let i = steps; i >= 0; --i) {
                     const t = i / steps;
                     const x = x0 + t * w;
-                    const y = y0 + h + Math.sin(t * Math.PI * 2 * freq + phase + 0.8) * amp;
+                    const y = y0 + h + Math.sin(t * Math.PI * 2 * freq + phase + 0.9) * amp;
                     ctx.lineTo(x, y);
                 }
                 ctx.closePath();
                 ctx.fill();
             }
             for (let y = 0; y < height; y += period) {
-                // Soft-edged wavy bands instead of hard scanline bars.
                 const grad = ctx.createLinearGradient(0, y, 0, y + period);
                 grad.addColorStop(0, "rgba(0,0,0,0)");
-                grad.addColorStop(0.5, "rgba(0,0,0," + (0.16 + root.amount * 0.28) + ")");
+                grad.addColorStop(0.5, "rgba(0,0,0," + (0.18 + root.amount * 0.34) + ")");
                 grad.addColorStop(1, "rgba(0,0,0,0)");
                 ctx.fillStyle = grad;
-                wave(0, y, width, period * 0.7, 8 + root.amount * 18, 1.5 + (y % 48) * 0.02, y * 0.09);
+                wave(0, y, width, period * 0.7, 9 + root.amount * 20, 1.1 + (y % 48) * 0.015, y * 0.09);
             }
         }
         onWidthChanged: requestPaint()
