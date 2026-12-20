@@ -109,14 +109,41 @@ Item {
                 ctx.drawImage(warpImage, ox, oy, dw, dh);
             }
 
+            function drawWave(x0, y0, w, h, amp, freq, phase) {
+                ctx.beginPath();
+                const steps = 40;
+                for (let i = 0; i <= steps; ++i) {
+                    const t = i / steps;
+                    const x = x0 + t * w;
+                    const y = y0 + Math.sin(t * Math.PI * 2 * freq + phase) * amp;
+                    if (i === 0)
+                        ctx.moveTo(x, y);
+                    else
+                        ctx.lineTo(x, y);
+                }
+                for (let i = steps; i >= 0; --i) {
+                    const t = i / steps;
+                    const x = x0 + t * w;
+                    const y = y0 + h + Math.sin(t * Math.PI * 2 * freq + phase + 0.8) * amp;
+                    ctx.lineTo(x, y);
+                }
+                ctx.closePath();
+                ctx.fill();
+            }
+
             function drawBands(dx, dy) {
                 if (root.imageMode)
                     return;
                 for (let i = 0; i < 11; ++i) {
                     const y = 28 + i * (height / 11) + dy;
                     const x = (i % 2 === 0 ? -30 : width * 0.18) + dx;
-                    ctx.fillStyle = "rgba(255,255,255," + (0.08 + root.amount * 0.08) + ")";
-                    ctx.fillRect(x, y, width * 0.78, 7);
+                    // Feathered, wavy light streaks instead of straight bands.
+                    const grad = ctx.createLinearGradient(0, y - 10, 0, y + 17);
+                    grad.addColorStop(0, "rgba(255,255,255,0)");
+                    grad.addColorStop(0.5, "rgba(255,255,255," + (0.05 + root.amount * 0.09) + ")");
+                    grad.addColorStop(1, "rgba(255,255,255,0)");
+                    ctx.fillStyle = grad;
+                    drawWave(x, y - 10, width * 0.78, 27, 8 + root.amount * 16, 2 + i * 0.4, i * 2.1);
                 }
             }
 
@@ -145,22 +172,15 @@ Item {
             } else if (!root.imageMode) {
                 const cx = width / 2;
                 const cy = height / 2;
-                ctx.lineWidth = 7;
                 for (let ring = 0; ring < 9; ++ring) {
                     const base = 48 + ring * 52;
-                    ctx.strokeStyle = "rgba(255,255,255," + (0.10 + root.amount * 0.12) + ")";
-                    ctx.beginPath();
-                    for (let a = 0; a <= Math.PI * 2 + 0.001; a += 0.07) {
-                        const wobble = Math.sin(a * 7 + ring * 0.8) * root.amount * 16;
-                        const radius = base + wobble;
-                        const x = cx + Math.cos(a) * radius;
-                        const y = cy + Math.sin(a) * radius;
-                        if (a === 0)
-                            ctx.moveTo(x, y);
-                        else
-                            ctx.lineTo(x, y);
-                    }
-                    ctx.stroke();
+                    // Feathered rings: radial gradients instead of stroked outlines.
+                    const grad = ctx.createRadialGradient(cx, cy, Math.max(0, base - 14), cx, cy, base + 14);
+                    grad.addColorStop(0, "rgba(255,255,255,0)");
+                    grad.addColorStop(0.5, "rgba(255,255,255," + (0.06 + root.amount * 0.10) + ")");
+                    grad.addColorStop(1, "rgba(255,255,255,0)");
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, width, height);
                 }
             } else {
                 const cols = 16;
@@ -345,15 +365,52 @@ Item {
         }
     }
 
-    Repeater {
-        model: root.effect === "scanlines" ? Math.ceil(root.height / 3) : 0
-        delegate: Rectangle {
-            required property int index
-            x: 0
-            y: index * 3
-            width: root.width
-            height: 1
-            color: Qt.rgba(0, 0, 0, 0.10 + root.amount * 0.28)
+    Canvas {
+        id: scanPaint
+        anchors.fill: parent
+        visible: root.effect === "scanlines"
+        opacity: 0.4 + root.amount * 0.4
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.clearRect(0, 0, width, height);
+            const period = 16;
+            function wave(x0, y0, w, h, amp, freq, phase) {
+                ctx.beginPath();
+                const steps = 40;
+                for (let i = 0; i <= steps; ++i) {
+                    const t = i / steps;
+                    const x = x0 + t * w;
+                    const y = y0 + Math.sin(t * Math.PI * 2 * freq + phase) * amp;
+                    if (i === 0)
+                        ctx.moveTo(x, y);
+                    else
+                        ctx.lineTo(x, y);
+                }
+                for (let i = steps; i >= 0; --i) {
+                    const t = i / steps;
+                    const x = x0 + t * w;
+                    const y = y0 + h + Math.sin(t * Math.PI * 2 * freq + phase + 0.8) * amp;
+                    ctx.lineTo(x, y);
+                }
+                ctx.closePath();
+                ctx.fill();
+            }
+            for (let y = 0; y < height; y += period) {
+                // Soft-edged wavy bands instead of hard scanline bars.
+                const grad = ctx.createLinearGradient(0, y, 0, y + period);
+                grad.addColorStop(0, "rgba(0,0,0,0)");
+                grad.addColorStop(0.5, "rgba(0,0,0," + (0.2 + root.amount * 0.3) + ")");
+                grad.addColorStop(1, "rgba(0,0,0,0)");
+                ctx.fillStyle = grad;
+                wave(0, y, width, period * 0.6, 6 + root.amount * 14, 1.5 + (y % 48) * 0.02, y * 0.09);
+            }
+        }
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
+        Connections {
+            target: root
+            function onAmountChanged() { if (scanPaint.visible) scanPaint.requestPaint(); }
         }
     }
 }
