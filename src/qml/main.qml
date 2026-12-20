@@ -288,6 +288,7 @@ Window {
         property int tabIndex: 0
         property bool splitTab: false
         readonly property bool paneFocused: node && node.id === sessions.focusedPaneId && tabIndex === sessions.currentIndex
+        readonly property int inset: leafPane.splitTab ? 6 : 0
         onNodeChanged: {
             if (leafPane.node)
                 root.registerTerm(leafPane.node.id, term);
@@ -306,8 +307,10 @@ Window {
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.margins: leafPane.splitTab ? 1 : 0
-            width: Math.max(0, parent.width - 12 - (leafPane.splitTab ? 1 : 0))
+            anchors.leftMargin: leafPane.inset
+            anchors.topMargin: leafPane.inset
+            anchors.bottomMargin: leafPane.inset
+            width: Math.max(0, parent.width - 12 - leafPane.inset * 2)
             bridge: leafPane.node && leafPane.node.bridge ? leafPane.node.bridge : null
             background: settings.background
             font: settings.font
@@ -336,7 +339,9 @@ Window {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.margins: leafPane.splitTab ? 1 : 0
+            anchors.rightMargin: leafPane.inset
+            anchors.topMargin: leafPane.inset
+            anchors.bottomMargin: leafPane.inset
             width: 12
             visible: !!(leafPane.node && leafPane.node.bridge && leafPane.node.bridge.totalLines > leafPane.node.bridge.rows)
 
@@ -423,6 +428,10 @@ Window {
                 id: terminalStack
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.leftMargin: 10
+                Layout.rightMargin: 10
+                Layout.topMargin: 10
+                Layout.bottomMargin: 6
                 Repeater {
                     model: sessions.tabCount
                     delegate: PaneTree {
