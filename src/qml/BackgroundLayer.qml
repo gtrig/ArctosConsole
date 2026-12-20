@@ -29,19 +29,25 @@ Item {
         if (warpCanvas.visible)
             warpCanvas.requestPaint();
     }
+    function requestCloudsPaint() {
+        if (cloudsCanvas.visible)
+            cloudsCanvas.requestPaint();
+    }
 
     function cssColor(color) {
         return "rgba(" + Math.round(color.r * 255) + "," + Math.round(color.g * 255) + ","
             + Math.round(color.b * 255) + "," + color.a + ")";
     }
 
-    // Base plate for the capture effects: fill color plus optional wallpaper.
+    // Base plate: fill color plus optional wallpaper, drawn first.
     Rectangle {
+        id: baseFill
         anchors.fill: parent
         color: root.fillColor
         visible: root.capture && !root.imageMode
     }
     Image {
+        id: baseImage
         anchors.fill: parent
         source: root.imageSource
         fillMode: Image.PreserveAspectCrop
@@ -64,20 +70,6 @@ Item {
             fillMode: Image.PreserveAspectCrop
             visible: root.imageMode
         }
-        // Frosted clouds: large soft blobs that the blur pass melts into a veil.
-        Repeater {
-            model: (!root.imageMode && (root.effect === "frosted" || root.effect === "clear")) ? 6 : 0
-            delegate: Rectangle {
-                required property int index
-                width: plate.width * 0.7
-                height: 120 + index * 22
-                radius: height / 2
-                rotation: -18
-                x: index * plate.width / 7 - plate.width * 0.1
-                y: index * plate.height / 7
-                color: Qt.rgba(1, 1, 1, root.effect === "frosted" ? 0.12 + root.amount * 0.18 : 0.07 + root.amount * 0.12)
-            }
-        }
     }
 
     Image {
@@ -88,8 +80,53 @@ Item {
         onStatusChanged: root.requestWarpPaint()
     }
 
+    // Soft light clouds for frosted/clear: every blob is a radial gradient
+    // fading to zero alpha, so there are no edges anywhere — pure luminance haze.
+    Canvas {
+        id: cloudsCanvas
+        anchors.fill: parent
+        visible: root.effect === "frosted" || root.effect === "clear"
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.clearRect(0, 0, width, height);
+            const peak = root.effect === "frosted"
+                ? 0.10 + root.amount * 0.22
+                : 0.06 + root.amount * 0.14;
+            const blobs = [
+                { cx: 0.18, cy: 0.12, rx: 0.30, ry: 0.20 },
+                { cx: 0.62, cy: 0.05, rx: 0.34, ry: 0.16 },
+                { cx: 0.90, cy: 0.30, rx: 0.24, ry: 0.26 },
+                { cx: 0.30, cy: 0.55, rx: 0.32, ry: 0.24 },
+                { cx: 0.78, cy: 0.72, rx: 0.28, ry: 0.30 },
+                { cx: 0.12, cy: 0.85, rx: 0.26, ry: 0.18 },
+            ];
+            for (const b of blobs) {
+                ctx.save();
+                ctx.translate(b.cx * width, b.cy * height);
+                ctx.scale(b.rx * width, b.ry * height);
+                const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+                g.addColorStop(0, "rgba(255,255,255," + peak + ")");
+                g.addColorStop(0.6, "rgba(255,255,255," + (peak * 0.5) + ")");
+                g.addColorStop(1, "rgba(255,255,255,0)");
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(0, 0, 1, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        onWidthChanged: requestCloudsPaint()
+        onHeightChanged: requestCloudsPaint()
+        onVisibleChanged: if (visible) requestCloudsPaint()
+        Connections {
+            target: root
+            function onEffectChanged() { root.requestCloudsPaint(); }
+            function onAmountChanged() { root.requestCloudsPaint(); }
+        }
+    }
+
     // Warp painter: base plate first, then each effect as luminance modulation
-    // (screen lightens, multiply darkens) — no colors of its own, just masks over the base.
+    // (screen lightens, multiply darkens) — soft gradients only, no hard edges.
     Canvas {
         id: warpCanvas
         anchors.fill: parent
@@ -137,34 +174,34 @@ Item {
             }
 
             if (root.effect === "refraction") {
-                // Light bands bending through rippled glass: bright crest (screen) with a
-                // dark trough (multiply) displaced below, like refracted highlight/shadow pairs.
-                const bands = 7;
+                // Light bending through rippled glass: soft bright crests (screen) with dark
+                // troughs (multiply) displaced below — low peaks, wide falloffs.
+                const bands = 6;
                 for (let i = 0; i < bands; ++i) {
-                    const y = height * (0.06 + i * 0.13);
-                    const h = 26;
-                    const amp = 8 + root.amount * 18;
+                    const y = height * (0.08 + i * 0.15);
+                    const h = 34;
+                    const amp = 10 + root.amount * 16;
                     const freq = 1.1 + i * 0.35;
                     const phase = i * 1.7;
-                    wavyBand(y + h * 0.5, h * 0.7, amp, freq, phase + 0.9, "multiply", "20,22,34", 0.10 + root.amount * 0.18);
-                    wavyBand(y, h, amp, freq, phase, "screen", "255,255,255", 0.14 + root.amount * 0.30);
+                    wavyBand(y + h * 0.5, h * 0.7, amp, freq, phase + 0.9, "multiply", "20,22,34", 0.06 + root.amount * 0.14);
+                    wavyBand(y, h, amp, freq, phase, "screen", "255,255,255", 0.08 + root.amount * 0.22);
                 }
             } else if (root.effect === "ripple") {
-                // Concentric pairs: a bright ring (screen) with a dark trough (multiply) just outside it.
+                // Concentric soft rings: bright ring (screen) with a dark trough (multiply) just outside it.
                 const cx = width / 2;
                 const cy = height / 2;
-                for (let ring = 0; ring < 8; ++ring) {
-                    const base = 44 + ring * 58;
-                    const bright = ctx.createRadialGradient(cx, cy, Math.max(0, base - 14), cx, cy, base + 14);
+                for (let ring = 0; ring < 7; ++ring) {
+                    const base = 52 + ring * 64;
+                    const bright = ctx.createRadialGradient(cx, cy, Math.max(0, base - 24), cx, cy, base + 24);
                     bright.addColorStop(0, "rgba(255,255,255,0)");
-                    bright.addColorStop(0.5, "rgba(255,255,255," + (0.10 + root.amount * 0.24) + ")");
+                    bright.addColorStop(0.5, "rgba(255,255,255," + (0.07 + root.amount * 0.16) + ")");
                     bright.addColorStop(1, "rgba(255,255,255,0)");
                     ctx.globalCompositeOperation = "screen";
                     ctx.fillStyle = bright;
                     ctx.fillRect(0, 0, width, height);
-                    const trough = ctx.createRadialGradient(cx, cy, base + 10, cx, cy, base + 30);
+                    const trough = ctx.createRadialGradient(cx, cy, base + 8, cx, cy, base + 40);
                     trough.addColorStop(0, "rgba(15,17,28,0)");
-                    trough.addColorStop(0.5, "rgba(15,17,28," + (0.08 + root.amount * 0.16) + ")");
+                    trough.addColorStop(0.5, "rgba(15,17,28," + (0.05 + root.amount * 0.12) + ")");
                     trough.addColorStop(1, "rgba(15,17,28,0)");
                     ctx.globalCompositeOperation = "multiply";
                     ctx.fillStyle = trough;
@@ -172,19 +209,19 @@ Item {
                     ctx.globalCompositeOperation = "source-over";
                 }
             } else {
-                // Scanlines: dark row (multiply) paired with a bright row (screen) below it, wavy.
-                const period = 26;
+                // Scanlines: fine dark row (multiply) paired with a soft bright row (screen), gently wavy.
+                const period = 30;
                 for (let y = 0; y < height; y += period) {
-                    const amp = 6 + root.amount * 14;
-                    const freq = 1.2 + (y % 52) * 0.02;
-                    wavyBand(y + period * 0.5, period * 0.45, amp, freq, y * 0.08 + 0.9, "multiply", "12,14,22", 0.14 + root.amount * 0.28);
-                    wavyBand(y, period * 0.45, amp, freq, y * 0.08, "screen", "255,255,255", 0.10 + root.amount * 0.22);
+                    const amp = 7 + root.amount * 12;
+                    const freq = 1.2 + (y % 60) * 0.02;
+                    wavyBand(y + period * 0.5, period * 0.4, amp, freq, y * 0.08 + 0.9, "multiply", "12,14,22", 0.08 + root.amount * 0.18);
+                    wavyBand(y, period * 0.4, amp, freq, y * 0.08, "screen", "255,255,255", 0.06 + root.amount * 0.14);
                 }
             }
         }
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        onVisibleChanged: if (visible) requestPaint()
+        onWidthChanged: requestWarpPaint()
+        onHeightChanged: requestWarpPaint()
+        onVisibleChanged: if (visible) requestWarpPaint()
         Connections {
             target: root
             function onAmountChanged() { root.requestWarpPaint(); }
@@ -205,15 +242,16 @@ Item {
         opacity: 0
     }
 
+    // Frosted/clear: soft blur of the base plate, then the haze on top.
     MultiEffect {
         anchors.fill: parent
         source: plateGrab
         visible: root.useBlur
         blurEnabled: true
         blurMax: 48
-        blur: root.effect === "frosted" ? 0.28 + root.amount * 0.62 : 0.08 + root.amount * 0.28
-        saturation: root.effect === "frosted" ? 0.82 : 1
-        brightness: root.effect === "frosted" ? 0.04 * root.amount : 0.02 * root.amount
+        blur: root.effect === "frosted" ? 0.34 + root.amount * 0.66 : 0.10 + root.amount * 0.30
+        saturation: root.effect === "frosted" ? 0.85 : 1
+        brightness: root.effect === "frosted" ? 0.05 * root.amount : 0.02 * root.amount
     }
 
     MultiEffect {
@@ -240,12 +278,14 @@ Item {
         visible: root.useSplit
     }
 
+    // Uniform veil: the milky body of the frost.
     Rectangle {
         anchors.fill: parent
         visible: root.effect === "frosted"
-        color: Qt.rgba(1, 1, 1, 0.08 + root.amount * 0.16)
+        color: Qt.rgba(1, 1, 1, 0.05 + root.amount * 0.10)
     }
 
+    // Top gloss: soft light falling from the top edge, as on polished glass.
     Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
@@ -255,18 +295,19 @@ Item {
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: Qt.rgba(1, 1, 1, (root.effect === "clear" ? 0.26 : 0.15) + root.amount * 0.24)
+                color: Qt.rgba(1, 1, 1, (root.effect === "clear" ? 0.18 : 0.10) + root.amount * 0.16)
             }
             GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
         }
     }
 
+    // Edge highlight: thin bright border, like the lit rim of frosted glass.
     Rectangle {
         anchors.fill: parent
         visible: root.effect === "clear" || root.effect === "frosted"
         color: "transparent"
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.20 + root.amount * 0.26)
+        border.color: Qt.rgba(1, 1, 1, 0.14 + root.amount * 0.22)
     }
 
     Canvas {
