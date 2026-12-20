@@ -14,6 +14,22 @@ Requires `libvterm-dev` (libvterm 0.3.3), Qt 6 (Core, Gui, Quick), and
 On compositors without wl-layer-shell (e.g. GNOME/Mutter) the layer-shell
 settings are ignored and the window behaves as a normal frameless tool window.
 
+## Debian package
+
+```sh
+packaging/build-deb.sh
+```
+
+The package is written to `dist/arctosconsole_<version>_<arch>.deb`.
+
+## Logging
+
+Diagnostic logs and warnings are off by default. Turn them on with any of:
+
+- `ARCTOS_LOG=1 arctosconsole`
+- `arctosconsole --log`
+- the `logging` key in `~/.config/ArctosWebLabs/arctosconsole.conf`
+
 ## Usage
 
 - `arctosconsole` — start the daemon (hidden window, listens for toggles).

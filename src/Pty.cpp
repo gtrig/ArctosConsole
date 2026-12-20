@@ -2,7 +2,6 @@
 
 #include <QSocketNotifier>
 #include <QSettings>
-#include <QDebug>
 
 #include <cerrno>
 #include <cstring>

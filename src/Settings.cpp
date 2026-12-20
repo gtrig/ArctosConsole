@@ -138,6 +138,7 @@ Settings::Settings(QObject *parent)
     m_drawerFixedWidth = clampFixed(settings.value(QStringLiteral("drawerFixedWidth"), m_drawerFixedWidth).toInt());
     m_drawerPercentWidth = clampPercent(settings.value(QStringLiteral("drawerPercentWidth"), m_drawerPercentWidth).toInt());
     m_toggleShortcut = settings.value(QStringLiteral("toggleShortcut"), m_toggleShortcut).toString();
+    m_logging = settings.value(QStringLiteral("logging"), false).toBool();
     m_foreground = settings.value(QStringLiteral("foreground"), QColor(255, 255, 255)).value<QColor>();
     m_background = settings.value(QStringLiteral("background"), QColor(26, 27, 38)).value<QColor>();
 }
@@ -157,6 +158,7 @@ int Settings::drawerPercentHeight() const { return m_drawerPercentHeight; }
 int Settings::drawerFixedWidth() const { return m_drawerFixedWidth; }
 int Settings::drawerPercentWidth() const { return m_drawerPercentWidth; }
 QString Settings::toggleShortcut() const { return m_toggleShortcut; }
+bool Settings::logging() const { return m_logging; }
 QColor Settings::foreground() const { return m_foreground; }
 QColor Settings::background() const { return m_background; }
 
@@ -292,6 +294,15 @@ void Settings::setDrawerPercentWidth(int percent)
         return;
     m_drawerPercentWidth = percent;
     store().setValue(QStringLiteral("drawerPercentWidth"), percent);
+    emit settingsChanged();
+}
+
+void Settings::setLogging(bool enabled)
+{
+    if (m_logging == enabled)
+        return;
+    m_logging = enabled;
+    store().setValue(QStringLiteral("logging"), m_logging);
     emit settingsChanged();
 }
 

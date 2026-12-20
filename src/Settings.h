@@ -26,6 +26,7 @@ class Settings : public QObject {
     Q_PROPERTY(int drawerFixedWidth READ drawerFixedWidth WRITE setDrawerFixedWidth NOTIFY settingsChanged)
     Q_PROPERTY(int drawerPercentWidth READ drawerPercentWidth WRITE setDrawerPercentWidth NOTIFY settingsChanged)
     Q_PROPERTY(QString toggleShortcut READ toggleShortcut WRITE setToggleShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(bool logging READ logging WRITE setLogging NOTIFY settingsChanged)
     Q_PROPERTY(QColor foreground READ foreground WRITE setForeground NOTIFY settingsChanged)
     Q_PROPERTY(QColor background READ background WRITE setBackground NOTIFY settingsChanged)
 public:
@@ -47,6 +48,7 @@ public:
     int drawerFixedWidth() const;
     int drawerPercentWidth() const;
     QString toggleShortcut() const;
+    bool logging() const;
     QColor foreground() const;
     QColor background() const;
 
@@ -65,6 +67,7 @@ public:
     void setDrawerFixedWidth(int width);
     void setDrawerPercentWidth(int percent);
     void setToggleShortcut(const QString &shortcut);
+    void setLogging(bool enabled);
     void setForeground(const QColor &color);
     void setBackground(const QColor &color);
 
@@ -99,6 +102,7 @@ private:
     int m_drawerFixedWidth = 1200;
     int m_drawerPercentWidth = 60;
     QString m_toggleShortcut = QStringLiteral("F12");
+    bool m_logging = false;
     QColor m_foreground{255, 255, 255};
     QColor m_background{26, 27, 38};
 };

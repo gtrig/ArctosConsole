@@ -23,10 +23,28 @@
 #include "Controls.h"
 #include "GlobalShortcuts.h"
 #include "LayerShellQt.h"
+#include "Log.h"
 #include "SessionManager.h"
 #include "Settings.h"
 #include "TerminalView.h"
 #include "VTermBridge.h"
+
+static bool envLoggingEnabled()
+{
+    const QByteArray value = qgetenv("ARCTOS_LOG").trimmed().toLower();
+    return value == "1" || value == "true" || value == "yes" || value == "on";
+}
+
+static bool argLoggingEnabled(int argc, char *argv[])
+{
+    for (int i = 1; i < argc; ++i) {
+        const QString arg = QString::fromLocal8Bit(argv[i]);
+        if (arg == QLatin1String("--log") || arg == QLatin1String("--verbose")
+            || arg == QLatin1String("-v"))
+            return true;
+    }
+    return false;
+}
 
 static bool useOverlayMode()
 {
@@ -73,6 +91,10 @@ int main(int argc, char *argv[])
     QQuickWindow::setDefaultAlphaBuffer(true);
 
     QApplication app(argc, argv);
+    Log::install();
+    const bool forceLogging = envLoggingEnabled() || argLoggingEnabled(argc, argv);
+    if (forceLogging)
+        Log::setEnabled(true);
     app.setApplicationName(QStringLiteral("arctosconsole"));
     app.setDesktopFileName(QStringLiteral("io.arctosweblabs.ArctosConsole"));
     // The drawer hides instead of closing; quitting with the last visible
@@ -101,6 +123,11 @@ int main(int argc, char *argv[])
     qmlRegisterType<SessionManager>("ArctosConsole", 1, 0, "SessionManager");
 
     Settings settings;
+    if (settings.logging())
+        Log::setEnabled(true);
+    QObject::connect(&settings, &Settings::settingsChanged, &settings, [&settings, forceLogging]() {
+        Log::setEnabled(forceLogging || settings.logging());
+    });
     Controls controls;
     controls.setOverlayMode(useOverlayMode());
     QQmlApplicationEngine engine;

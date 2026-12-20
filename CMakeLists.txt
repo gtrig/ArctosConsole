@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(arctosconsole LANGUAGES CXX)
+project(arctosconsole VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,6 +23,7 @@ qt_add_executable(arctosconsole
     src/main.cpp
     src/Controls.cpp
     src/GlobalShortcuts.cpp
+    src/Log.cpp
     src/Pty.cpp
     src/SessionManager.cpp
     src/Settings.cpp
@@ -54,10 +55,46 @@ target_link_libraries(arctosconsole PRIVATE
 
 add_compile_definitions(_GNU_SOURCE)
 
-install(TARGETS arctosconsole RUNTIME DESTINATION bin)
-install(FILES qml/arctosconsole.desktop DESTINATION share/applications RENAME io.arctosweblabs.ArctosConsole.desktop)
-install(DIRECTORY fonts/ DESTINATION share/arctosconsole/fonts FILES_MATCHING PATTERN "*.ttf" PATTERN "*.txt")
+include(GNUInstallDirs)
+install(TARGETS arctosconsole RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES qml/arctosconsole.desktop
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
+    RENAME io.arctosweblabs.ArctosConsole.desktop)
+install(DIRECTORY fonts/ DESTINATION ${CMAKE_INSTALL_DATADIR}/arctosconsole/fonts
+    FILES_MATCHING PATTERN "*.ttf")
+install(FILES "fonts/MesloLGS NF License.txt"
+    DESTINATION ${CMAKE_INSTALL_DOCDIR}
+    RENAME MesloLGS-NF-License.txt)
+install(FILES README.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
+
+execute_process(
+    COMMAND dpkg --print-architecture
+    OUTPUT_VARIABLE ARCTOS_DEB_ARCH
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(NOT ARCTOS_DEB_ARCH)
+    set(ARCTOS_DEB_ARCH ${CMAKE_SYSTEM_PROCESSOR})
+endif()
+
+set(CPACK_GENERATOR DEB)
+set(CPACK_PACKAGE_NAME arctosconsole)
+set(CPACK_PACKAGE_VENDOR "ArctosWebLabs")
+set(CPACK_PACKAGE_CONTACT "Γιώργος Τριγωνάκης <gtrig84@gmail.com>")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Drop-down terminal")
+set(CPACK_PACKAGE_DESCRIPTION "Yakuake-style drop-down terminal for Ubuntu Wayland.")
+set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE ${ARCTOS_DEB_ARCH})
+set(CPACK_PACKAGE_FILE_NAME "arctosconsole_${PROJECT_VERSION}_${ARCTOS_DEB_ARCH}")
+set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
+set(CPACK_STRIP_FILES ON)
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Γιώργος Τριγωνάκης <gtrig84@gmail.com>")
+set(CPACK_DEBIAN_PACKAGE_SECTION utils)
+set(CPACK_DEBIAN_PACKAGE_PRIORITY optional)
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+set(CPACK_DEBIAN_PACKAGE_DEPENDS
+    "qt6-wayland, qt6-svg-plugins, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-window, qml6-module-qtquick-effects, qml6-module-org-kde-layershell")
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "zsh")
+include(CPack)

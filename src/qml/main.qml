@@ -538,6 +538,26 @@ Window {
                 Layout.preferredHeight: 40
                 spacing: 6
 
+                Rectangle {
+                    width: 36
+                    height: 28
+                    radius: 4
+                    color: areaAdd.pressed ? "#414357" : areaAdd.containsMouse ? "#313244" : "transparent"
+                    Text {
+                        anchors.centerIn: parent
+                        text: "+"
+                        color: "#c0caf5"
+                        font.pixelSize: 15
+                    }
+                    MouseArea {
+                        id: areaAdd
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: sessions.addSession()
+                    }
+                }
+
                 Repeater {
                     model: sessions.tabs
                     delegate: Rectangle {
@@ -642,72 +662,6 @@ Window {
                 Item { Layout.fillWidth: true }
 
                 Rectangle {
-                    width: 64
-                    height: 28
-                    radius: 4
-                    color: areaSplitV.pressed ? "#414357" : areaSplitV.containsMouse ? "#313244" : "transparent"
-                    Text {
-                        anchors.centerIn: parent
-                        text: "Split │"
-                        color: "#c0caf5"
-                        font.pixelSize: 11
-                    }
-                    MouseArea {
-                        id: areaSplitV
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            sessions.splitFocused("vertical");
-                            root.focusCurrentTerminal();
-                        }
-                    }
-                }
-
-                Rectangle {
-                    width: 64
-                    height: 28
-                    radius: 4
-                    color: areaSplitH.pressed ? "#414357" : areaSplitH.containsMouse ? "#313244" : "transparent"
-                    Text {
-                        anchors.centerIn: parent
-                        text: "Split ─"
-                        color: "#c0caf5"
-                        font.pixelSize: 11
-                    }
-                    MouseArea {
-                        id: areaSplitH
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            sessions.splitFocused("horizontal");
-                            root.focusCurrentTerminal();
-                        }
-                    }
-                }
-
-                Rectangle {
-                    width: 36
-                    height: 28
-                    radius: 4
-                    color: areaAdd.pressed ? "#414357" : areaAdd.containsMouse ? "#313244" : "transparent"
-                    Text {
-                        anchors.centerIn: parent
-                        text: "+"
-                        color: "#c0caf5"
-                        font.pixelSize: 15
-                    }
-                    MouseArea {
-                        id: areaAdd
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: sessions.addSession()
-                    }
-                }
-
-                Rectangle {
                     width: 76
                     height: 28
                     radius: 4
@@ -724,26 +678,6 @@ Window {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: controls.openSettings()
-                    }
-                }
-
-                Rectangle {
-                    width: 52
-                    height: 28
-                    radius: 4
-                    color: areaHide.pressed ? "#414357" : areaHide.containsMouse ? "#313244" : "transparent"
-                    Text {
-                        anchors.centerIn: parent
-                        text: "Hide"
-                        color: "#c0caf5"
-                        font.pixelSize: 11
-                    }
-                    MouseArea {
-                        id: areaHide
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: controls.hideDrawer()
                     }
                 }
             }
