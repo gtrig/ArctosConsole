@@ -760,7 +760,7 @@ Window {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 52
             anchors.right: parent.right
-            width: Math.min(520, Math.max(360, parent.width * 0.46))
+            width: Math.min(560, Math.max(440, parent.width * 0.42))
             active: controls.settingsOpen
             source: "qrc:/qml/settings.qml"
             z: 10

@@ -18,6 +18,7 @@ Rectangle {
     property int screenW: controls.screenWidth > 0 ? controls.screenWidth : 1920
     property int screenH: controls.screenHeight > 0 ? controls.screenHeight : 1080
     property int settingsRevision: 0
+    readonly property int labelWidth: 148
 
     Connections {
         target: settings
@@ -44,10 +45,17 @@ Rectangle {
     }
 
     Flickable {
+        id: flick
         anchors.fill: parent
+        anchors.rightMargin: 10
         contentWidth: width
         contentHeight: form.implicitHeight + 32
         clip: true
+        boundsBehavior: Flickable.StopAtBounds
+
+        ScrollBar.vertical: ScrollBar {
+            policy: flick.contentHeight > flick.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+        }
 
         ColumnLayout {
             id: form
@@ -71,7 +79,7 @@ Rectangle {
                 Text {
                     text: "Font"
                     color: "#c0caf5"
-                    Layout.preferredWidth: 108
+                    Layout.preferredWidth: page.labelWidth
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -94,7 +102,7 @@ Rectangle {
                 Text {
                     text: "Font size"
                     color: "#c0caf5"
-                    Layout.preferredWidth: 108
+                    Layout.preferredWidth: page.labelWidth
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -122,13 +130,13 @@ Rectangle {
                 Text {
                     text: "Toggle shortcut"
                     color: "#c0caf5"
-                    Layout.preferredWidth: 108
+                    Layout.preferredWidth: page.labelWidth
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
                 Button {
                     id: shortcutButton
-                    Layout.preferredWidth: 200
+                    Layout.fillWidth: true
                     Layout.minimumHeight: 34
                     text: {
                         if (!page.capturingShortcut)
@@ -168,13 +176,15 @@ Rectangle {
                         event.accepted = true
                     }
                 }
-                Text {
-                    text: "Key or combination. Also updates the system shortcut. Esc cancels."
-                    color: "#565f89"
-                    font.pixelSize: 11
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                }
+            }
+
+            Text {
+                text: "Key or combination. Also updates the system shortcut. Esc cancels."
+                color: "#565f89"
+                font.pixelSize: 11
+                Layout.fillWidth: true
+                Layout.leftMargin: page.labelWidth + 10
+                wrapMode: Text.Wrap
             }
 
             RowLayout {
@@ -184,7 +194,7 @@ Rectangle {
                 Text {
                     text: "History lines"
                     color: "#c0caf5"
-                    Layout.preferredWidth: 108
+                    Layout.preferredWidth: page.labelWidth
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -209,7 +219,7 @@ Rectangle {
                 Text {
                     text: "Shell"
                     color: "#c0caf5"
-                    Layout.preferredWidth: 108
+                    Layout.preferredWidth: page.labelWidth
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -236,7 +246,7 @@ Rectangle {
                 Text {
                     text: "Size mode"
                     color: "#c0caf5"
-                    Layout.preferredWidth: 108
+                    Layout.preferredWidth: page.labelWidth
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -257,7 +267,7 @@ Rectangle {
                 color: "#7aa2f7"
                 font.pixelSize: 11
                 Layout.fillWidth: true
-                Layout.leftMargin: 118
+                Layout.leftMargin: page.labelWidth + 10
                 wrapMode: Text.Wrap
             }
 
@@ -269,7 +279,7 @@ Rectangle {
                 Text {
                     text: "Drawer height"
                     color: "#c0caf5"
-                    Layout.preferredWidth: 108
+                    Layout.preferredWidth: page.labelWidth
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -297,7 +307,7 @@ Rectangle {
                 Text {
                     text: "Drawer width"
                     color: "#c0caf5"
-                    Layout.preferredWidth: 108
+                    Layout.preferredWidth: page.labelWidth
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -325,7 +335,7 @@ Rectangle {
                 Text {
                     text: "Drawer height"
                     color: "#c0caf5"
-                    Layout.preferredWidth: 108
+                    Layout.preferredWidth: page.labelWidth
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -352,7 +362,7 @@ Rectangle {
                 Text {
                     text: "Drawer width"
                     color: "#c0caf5"
-                    Layout.preferredWidth: 108
+                    Layout.preferredWidth: page.labelWidth
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -378,7 +388,7 @@ Rectangle {
                 Text {
                     text: "Background"
                     color: "#c0caf5"
-                    Layout.preferredWidth: 108
+                    Layout.preferredWidth: page.labelWidth
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -433,7 +443,7 @@ Rectangle {
                 Text {
                     text: "Background image"
                     color: "#c0caf5"
-                    Layout.preferredWidth: 108
+                    Layout.preferredWidth: page.labelWidth
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -454,7 +464,7 @@ Rectangle {
                 Text {
                     text: "Background opacity"
                     color: "#c0caf5"
-                    Layout.preferredWidth: 108
+                    Layout.preferredWidth: page.labelWidth
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
                 }
