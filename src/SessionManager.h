@@ -22,6 +22,8 @@ public:
 
     Q_INVOKABLE void addSession();
     Q_INVOKABLE void closeSession(int index);
+    Q_INVOKABLE void renameSession(int index, const QString &title);
+    Q_INVOKABLE void restartAll();
     Q_INVOKABLE VTermBridge *bridgeAt(int index) const;
 
 signals:
@@ -30,6 +32,9 @@ signals:
     void currentChanged();
 
 private:
+    QString displayTitle(int index) const;
+
     QVector<VTermBridge *> m_bridges;
+    QVector<QString> m_customTitles;
     int m_current = 0;
 };

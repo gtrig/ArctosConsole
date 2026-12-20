@@ -14,6 +14,7 @@ public:
     ~Pty() override;
 
     bool start();
+    void stop();
     void write(const char *data, int len);
     void resize(int rows, int cols);
     QString errorString() const { return m_error; }
@@ -27,6 +28,7 @@ private:
     void readReady();
 
     int m_fd = -1;
+    int m_pid = -1;
     QSocketNotifier *m_notifier = nullptr;
     QString m_error;
 };
