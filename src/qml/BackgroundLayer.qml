@@ -18,7 +18,7 @@ Item {
     }
     readonly property bool imageMode: mode === "image" && imageSource !== ""
     readonly property bool useBlur: effect === "frosted" || effect === "clear"
-    readonly property bool useWarp: effect === "refraction" || effect === "ripple"
+    readonly property bool useWarp: effect === "refraction" || effect === "ripple" || effect === "scanlines"
     readonly property bool useSplit: effect === "chromatic"
     readonly property bool capture: useBlur || useSplit
 
@@ -35,6 +35,7 @@ Item {
             + Math.round(color.b * 255) + "," + color.a + ")";
     }
 
+    // Base plate for the capture effects: fill color plus optional wallpaper.
     Rectangle {
         anchors.fill: parent
         color: root.fillColor
@@ -63,7 +64,7 @@ Item {
             fillMode: Image.PreserveAspectCrop
             visible: root.imageMode
         }
-        // Frosted clouds: large soft blobs that the blur pass melts into a milky veil.
+        // Frosted clouds: large soft blobs that the blur pass melts into a veil.
         Repeater {
             model: (!root.imageMode && (root.effect === "frosted" || root.effect === "clear")) ? 6 : 0
             delegate: Rectangle {
@@ -87,6 +88,8 @@ Item {
         onStatusChanged: root.requestWarpPaint()
     }
 
+    // Warp painter: base plate first, then each effect as luminance modulation
+    // (screen lightens, multiply darkens) — no colors of its own, just masks over the base.
     Canvas {
         id: warpCanvas
         anchors.fill: parent
@@ -103,8 +106,7 @@ Item {
                 ctx.drawImage(warpImage, (width - dw) / 2, (height - dh) / 2, dw, dh);
             }
 
-            // Wavy band path: top and bottom edges sine-warped, filled as one shape.
-            function wavyBand(y, h, amp, freq, phase) {
+            function wavyPath(y, h, amp, freq, phase) {
                 ctx.beginPath();
                 const steps = 44;
                 for (let i = 0; i <= steps; ++i) {
@@ -122,50 +124,61 @@ Item {
                 }
                 ctx.closePath();
             }
+            function wavyBand(y, h, amp, freq, phase, op, rgb, peak) {
+                wavyPath(y, h, amp, freq, phase);
+                const g = ctx.createLinearGradient(0, y - amp, 0, y + h + amp);
+                g.addColorStop(0, "rgba(" + rgb + ",0)");
+                g.addColorStop(0.5, "rgba(" + rgb + "," + peak + ")");
+                g.addColorStop(1, "rgba(" + rgb + ",0)");
+                ctx.globalCompositeOperation = op;
+                ctx.fillStyle = g;
+                ctx.fill();
+                ctx.globalCompositeOperation = "source-over";
+            }
 
             if (root.effect === "refraction") {
-                // Light bands bending through rippled glass: bright core plus thin chromatic fringes.
-                const bands = 8;
+                // Light bands bending through rippled glass: bright crest (screen) with a
+                // dark trough (multiply) displaced below, like refracted highlight/shadow pairs.
+                const bands = 7;
                 for (let i = 0; i < bands; ++i) {
-                    const y = height * (0.05 + i * 0.12);
-                    const h = 26 + (i % 3) * 12;
-                    const amp = 7 + root.amount * 16;
+                    const y = height * (0.06 + i * 0.13);
+                    const h = 26;
+                    const amp = 8 + root.amount * 18;
                     const freq = 1.1 + i * 0.35;
                     const phase = i * 1.7;
-                    wavyBand(y, h, amp, freq, phase);
-                    const grad = ctx.createLinearGradient(0, y - 10, 0, y + h + 10);
-                    grad.addColorStop(0, "rgba(255,255,255,0)");
-                    grad.addColorStop(0.5, "rgba(255,255,255," + (0.16 + root.amount * 0.30) + ")");
-                    grad.addColorStop(1, "rgba(255,255,255,0)");
-                    ctx.fillStyle = grad;
-                    ctx.fill();
-                    // Chromatic fringe: thin cyan above, magenta below the band core.
-                    ctx.save();
-                    ctx.translate(0, -5);
-                    wavyBand(y, 3, amp, freq, phase);
-                    ctx.fillStyle = "rgba(80,220,255," + (0.10 + root.amount * 0.22) + ")";
-                    ctx.fill();
-                    ctx.restore();
-                    ctx.save();
-                    ctx.translate(0, 5);
-                    wavyBand(y + h - 3, 3, amp, freq, phase);
-                    ctx.fillStyle = "rgba(255,90,170," + (0.10 + root.amount * 0.22) + ")";
-                    ctx.fill();
-                    ctx.restore();
+                    wavyBand(y + h * 0.5, h * 0.7, amp, freq, phase + 0.9, "multiply", "20,22,34", 0.10 + root.amount * 0.18);
+                    wavyBand(y, h, amp, freq, phase, "screen", "255,255,255", 0.14 + root.amount * 0.30);
                 }
-            } else {
-                // Concentric rings with a bright core and a soft dark trough for depth.
+            } else if (root.effect === "ripple") {
+                // Concentric pairs: a bright ring (screen) with a dark trough (multiply) just outside it.
                 const cx = width / 2;
                 const cy = height / 2;
-                for (let ring = 0; ring < 9; ++ring) {
-                    const base = 40 + ring * 56;
-                    const grad = ctx.createRadialGradient(cx, cy, Math.max(0, base - 18), cx, cy, base + 18);
-                    grad.addColorStop(0, "rgba(255,255,255,0)");
-                    grad.addColorStop(0.45, "rgba(255,255,255," + (0.12 + root.amount * 0.26) + ")");
-                    grad.addColorStop(0.62, "rgba(20,22,34," + (0.05 + root.amount * 0.10) + ")");
-                    grad.addColorStop(1, "rgba(255,255,255,0)");
-                    ctx.fillStyle = grad;
+                for (let ring = 0; ring < 8; ++ring) {
+                    const base = 44 + ring * 58;
+                    const bright = ctx.createRadialGradient(cx, cy, Math.max(0, base - 14), cx, cy, base + 14);
+                    bright.addColorStop(0, "rgba(255,255,255,0)");
+                    bright.addColorStop(0.5, "rgba(255,255,255," + (0.10 + root.amount * 0.24) + ")");
+                    bright.addColorStop(1, "rgba(255,255,255,0)");
+                    ctx.globalCompositeOperation = "screen";
+                    ctx.fillStyle = bright;
                     ctx.fillRect(0, 0, width, height);
+                    const trough = ctx.createRadialGradient(cx, cy, base + 10, cx, cy, base + 30);
+                    trough.addColorStop(0, "rgba(15,17,28,0)");
+                    trough.addColorStop(0.5, "rgba(15,17,28," + (0.08 + root.amount * 0.16) + ")");
+                    trough.addColorStop(1, "rgba(15,17,28,0)");
+                    ctx.globalCompositeOperation = "multiply";
+                    ctx.fillStyle = trough;
+                    ctx.fillRect(0, 0, width, height);
+                    ctx.globalCompositeOperation = "source-over";
+                }
+            } else {
+                // Scanlines: dark row (multiply) paired with a bright row (screen) below it, wavy.
+                const period = 26;
+                for (let y = 0; y < height; y += period) {
+                    const amp = 6 + root.amount * 14;
+                    const freq = 1.2 + (y % 52) * 0.02;
+                    wavyBand(y + period * 0.5, period * 0.45, amp, freq, y * 0.08 + 0.9, "multiply", "12,14,22", 0.14 + root.amount * 0.28);
+                    wavyBand(y, period * 0.45, amp, freq, y * 0.08, "screen", "255,255,255", 0.10 + root.amount * 0.22);
                 }
             }
         }
@@ -324,54 +337,6 @@ Item {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: Qt.rgba(0.15, 0.85, 1, 0) }
             GradientStop { position: 1; color: Qt.rgba(0.15, 0.85, 1, 0.22 + root.amount * 0.38) }
-        }
-    }
-
-    Canvas {
-        id: scanPaint
-        anchors.fill: parent
-        visible: root.effect === "scanlines"
-        opacity: 0.55 + root.amount * 0.45
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.clearRect(0, 0, width, height);
-            const period = 24;
-            function wave(x0, y0, w, h, amp, freq, phase) {
-                ctx.beginPath();
-                const steps = 44;
-                for (let i = 0; i <= steps; ++i) {
-                    const t = i / steps;
-                    const x = x0 + t * w;
-                    const y = y0 + Math.sin(t * Math.PI * 2 * freq + phase) * amp;
-                    if (i === 0)
-                        ctx.moveTo(x, y);
-                    else
-                        ctx.lineTo(x, y);
-                }
-                for (let i = steps; i >= 0; --i) {
-                    const t = i / steps;
-                    const x = x0 + t * w;
-                    const y = y0 + h + Math.sin(t * Math.PI * 2 * freq + phase + 0.9) * amp;
-                    ctx.lineTo(x, y);
-                }
-                ctx.closePath();
-                ctx.fill();
-            }
-            for (let y = 0; y < height; y += period) {
-                const grad = ctx.createLinearGradient(0, y, 0, y + period);
-                grad.addColorStop(0, "rgba(0,0,0,0)");
-                grad.addColorStop(0.5, "rgba(0,0,0," + (0.18 + root.amount * 0.34) + ")");
-                grad.addColorStop(1, "rgba(0,0,0,0)");
-                ctx.fillStyle = grad;
-                wave(0, y, width, period * 0.7, 9 + root.amount * 20, 1.1 + (y % 48) * 0.015, y * 0.09);
-            }
-        }
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        onVisibleChanged: if (visible) requestPaint()
-        Connections {
-            target: root
-            function onAmountChanged() { if (scanPaint.visible) scanPaint.requestPaint(); }
         }
     }
 }
