@@ -338,6 +338,11 @@ QColor VTermBridge::colorOf(const VTermColor &c) const
 
 void VTermBridge::sendKey(int key, int mods, const QString &text)
 {
+    // Bare modifier presses carry a space as their text; never send it to the pty.
+    if (key == Qt::Key_Shift || key == Qt::Key_Control || key == Qt::Key_Alt
+            || key == Qt::Key_Meta || key == Qt::Key_AltGr)
+        return;
+
     QString seq;
     switch (key) {
     case Qt::Key_Return: seq = QStringLiteral("\r"); break;
