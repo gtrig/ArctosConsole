@@ -97,6 +97,9 @@ void VTermBridge::resize(int rows, int cols)
         return;
     qDebug("[resize] vterm_set_size rows=%d cols=%d", rows, cols);
     vterm_set_size(m_vt, rows, cols);
+    // resize_buffer reallocates libvterm's sb_buffer to the new cols; remember
+    // the capacity so sbPop clamps its writes to it.
+    m_sbCapacity = cols;
     m_pty->resize(rows, cols);
     scheduleRefresh();
 }
@@ -304,11 +307,16 @@ int VTermBridge::sbPop(int cols, VTermScreenCell *cells, void *user)
     if (self->m_history.isEmpty())
         return 0;
     const QVector<Cell> &line = self->m_history.takeFirst();
-    for (int i = 0; i < cols; ++i) {
+    // libvterm sizes its scrollback scratch buffer for the current (possibly
+    // shrunk) screen width, so never write past cols or the popped width; an
+    // oversized write corrupts the heap and a zero width spins the reflow loop.
+    const int n = qMin(cols, self->m_sbCapacity);
+    for (int i = 0; i < n; ++i) {
         VTermScreenCell c {};
         const Cell &src = (i < line.size()) ? line.at(i) : Cell();
         if (!src.text.isEmpty())
             c.chars[0] = static_cast<uint32_t>(src.text.at(0).unicode());
+        c.width = src.width > 0 ? src.width : 1;
         cells[i] = c;
     }
     return 1;

@@ -95,6 +95,7 @@ private:
     QColor m_defaultFg{255, 255, 255};
     QColor m_defaultBg{26, 27, 38};
     bool m_refreshQueued = false;
+    int m_sbCapacity = 80;
     int m_lastRows = -1;
     int m_lastCols = -1;
     int m_lastHistory = -1;
