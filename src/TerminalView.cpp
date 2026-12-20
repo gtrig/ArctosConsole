@@ -280,7 +280,9 @@ void TerminalView::wheelEvent(QWheelEvent *event)
         lines = event->angleDelta().y() > 0 ? 1 : -1;
     if (lines == 0)
         return;
-    m_bridge->setScrollOffset(m_bridge->scrollOffset() - lines);
+    // Positive wheel delta scrolls up into history, which increases the offset
+    // from the live screen.
+    m_bridge->setScrollOffset(m_bridge->scrollOffset() + lines);
     event->accept();
 }
 
