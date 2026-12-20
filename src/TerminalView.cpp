@@ -1,7 +1,6 @@
 #include "TerminalView.h"
 
 #include <QClipboard>
-#include <QDebug>
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QMetaObject>
@@ -299,11 +298,8 @@ void TerminalView::syncSize()
     if (!m_bridge)
         return;
     const Metrics m = metrics();
-    if (m.rows <= 0 || m.cols <= 0) {
-        qDebug("[resize] collapsed: item=%dx%d rows=%d cols=%d cell=%.2fx%.2f",
-               int(width()), int(height()), m.rows, m.cols, m.cellW, m.cellH);
+    if (m.rows <= 0 || m.cols <= 0)
         return;
-    }
     m_bridge->resize(m.rows, m.cols);
 }
 

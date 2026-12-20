@@ -2,7 +2,6 @@
 #include "Pty.h"
 
 #include <QColor>
-#include <QDebug>
 #include <QMetaObject>
 #include <QSettings>
 
@@ -20,8 +19,18 @@ VTermBridge::VTermBridge(QObject *parent)
     screenCb.sb_popline = &VTermBridge::sbPop;
     screenCb.sb_clear = &VTermBridge::sbClear;
     vterm_screen_set_callbacks(m_screen, &screenCb, this);
-    vterm_screen_enable_reflow(m_screen, true);
+    // Reflow rewraps the live prompt before the shell sees SIGWINCH. zsh/p10k
+    // then redraw from the old prompt height and leave the wrapped fragments
+    // behind, which stack into extra lines on every resize. The shell redraws
+    // the prompt itself once the winsize settles, so keep the grid clipped.
+    vterm_screen_enable_reflow(m_screen, false);
     vterm_screen_reset(m_screen, 1);
+
+    m_ptyResizeTimer.setSingleShot(true);
+    m_ptyResizeTimer.setInterval(50);
+    connect(&m_ptyResizeTimer, &QTimer::timeout, this, [this] {
+        m_pty->resize(rows(), cols());
+    });
 
     // NOTE: no VTermStateCallbacks registration. Registering them makes
     // libvterm defer its own handling of the escape sequences bash emits
@@ -65,6 +74,8 @@ void VTermBridge::start()
         emit titleChanged();
     }
     m_pty->start();
+    // The view may already have resized the vterm before the pty existed.
+    m_pty->resize(rows(), cols());
 }
 
 void VTermBridge::restart()
@@ -89,24 +100,22 @@ void VTermBridge::refreshDefaultColors()
 
 void VTermBridge::resize(int rows, int cols)
 {
-    // Resize both the vterm screen and the pty winsize; the ioctl sends
-    // SIGWINCH to the shell so bash redraws its prompt after the screen reset.
+    // Resize the vterm screen immediately so the view grid matches the pane.
+    // SIGWINCH is deferred until the size stops changing: a drag would
+    // otherwise redraw the prompt at every intermediate column and leave
+    // fragments behind.
     if (rows <= 0 || cols <= 0)
         return;
     if (rows == this->rows() && cols == this->cols())
         return;
-    qDebug("[resize] vterm_set_size rows=%d cols=%d", rows, cols);
-    // libvterm's resize pushes the current screen lines into scrollback and
-    // then pops them back to refill the resized screen. If earlier lines are
-    // still in history, the pop hands back stale rows and the screen fills
-    // with duplicates/fragments, so drop history whenever the size changes.
-    m_history.clear();
-    m_scrollOffset = 0;
-    // Remember the new capacity before set_size: libvterm reallocates
-    // sb_buffer to the new cols inside the call and may pop into it immediately.
-    m_sbCapacity = cols;
+    // sb_popline is invoked with the old column count. On shrink, libvterm
+    // 0.3.3 still has the old scratch buffer; on grow it has already allocated
+    // the new width. Allow pops to fill whichever size the callback is given,
+    // without writing past the buffer that exists during the call.
+    m_sbCapacity = qMax(this->cols(), cols);
     vterm_set_size(m_vt, rows, cols);
-    m_pty->resize(rows, cols);
+    m_scrollOffset = qBound(0, m_scrollOffset, qMax(0, totalLines() - this->rows()));
+    m_ptyResizeTimer.start();
     scheduleRefresh();
 }
 
@@ -292,7 +301,9 @@ int VTermBridge::sbPush(int cols, const VTermScreenCell *cells, void *user)
     for (int i = 0; i < cols; ++i) {
         const VTermScreenCell &c = cells[i];
         int len = 0;
-        while (len < VTERM_MAX_CHARS_PER_CELL && c.chars[len])
+        // libvterm marks the cell after a wide glyph with chars[0] == -1; store it
+        // empty so the backfill copy replays it as blank rather than a stray glyph.
+        while (len < VTERM_MAX_CHARS_PER_CELL && c.chars[len] && c.chars[len] != (uint32_t)-1)
             ++len;
         Cell out;
         out.text = len > 0 ? QString::fromUcs4(reinterpret_cast<const char32_t *>(c.chars), len) : QString();
@@ -316,15 +327,17 @@ int VTermBridge::sbPop(int cols, VTermScreenCell *cells, void *user)
     // resize backfill refills the screen bottom-up, so pop the most recent
     // line to restore the original layout.
     const QVector<Cell> &line = self->m_history.takeLast();
-    // libvterm sizes its scrollback scratch buffer for the current (possibly
-    // shrunk) screen width, so never write past cols or the popped width; an
-    // oversized write corrupts the heap and a zero width spins the reflow loop.
+    // sbPush stored one cell per column, including the blank cell after a wide
+    // glyph, so restore them at the same indices. libvterm's copy loop then
+    // steps by width and lands on the glyph that belongs in that column.
     const int n = qMin(cols, self->m_sbCapacity);
     for (int i = 0; i < n; ++i) {
         VTermScreenCell c {};
         const Cell &src = (i < line.size()) ? line.at(i) : Cell();
         if (!src.text.isEmpty())
             c.chars[0] = static_cast<uint32_t>(src.text.at(0).unicode());
+        // Width 0 would make the backfill copy loop spin; every stored cell
+        // occupies at least one column.
         c.width = src.width > 0 ? src.width : 1;
         cells[i] = c;
     }

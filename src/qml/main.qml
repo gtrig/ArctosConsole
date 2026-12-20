@@ -314,9 +314,6 @@ Window {
                         : mapToItem(splitPane, mouse.x, mouse.y).y;
                     const minRatio = Math.min(0.45, 80 / usable);
                     splitPane.dragRatio = Math.max(minRatio, Math.min(1 - minRatio, pos / usable));
-                    console.log("[resize] split drag span=" + span + " pos=" + pos
-                        + " usable=" + usable + " minRatio=" + minRatio
-                        + " ratio=" + splitPane.dragRatio);
                 }
                 onReleased: {
                     if (splitPane.node)
@@ -528,7 +525,6 @@ Window {
                             return;
                         const y = mapToItem(drawer, mouse.x, mouse.y).y;
                         const nextH = Math.round(startH + (y - startY));
-                        console.log("[resize] bottom bar width=" + drawer.width + " height=" + nextH);
                         settings.setDrawerPixelSize(drawer.width, nextH, root.screenW, root.screenH);
                     }
                 }
@@ -903,7 +899,6 @@ Window {
                     return;
                 const x = mapToItem(drawer, mouse.x, mouse.y).x;
                 const nextW = Math.round(startW - (x - startX) * 2);
-                console.log("[resize] left edge width=" + nextW + " height=" + drawer.height);
                 settings.setDrawerPixelSize(nextW, drawer.height, root.screenW, root.screenH);
             }
         }
@@ -926,7 +921,6 @@ Window {
                     return;
                 const x = mapToItem(drawer, mouse.x, mouse.y).x;
                 const nextW = Math.round(startW + (x - startX) * 2);
-                console.log("[resize] right edge width=" + nextW + " height=" + drawer.height);
                 settings.setDrawerPixelSize(nextW, drawer.height, root.screenW, root.screenH);
             }
         }
