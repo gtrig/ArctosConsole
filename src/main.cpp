@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QPoint>
 #include <QScreen>
+#include <QCursor>
 #include <QWindow>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
@@ -54,9 +55,14 @@ int main(int argc, char *argv[])
         return -1;
 
     auto placeTopCenter = [](QWindow *win) {
-        if (auto screen = QGuiApplication::primaryScreen())
+        // The cursor's screen, not the primary one — with multiple monitors the
+        // window must appear above where the user is working.
+        QScreen *screen = QGuiApplication::screenAt(QCursor::pos());
+        if (!screen)
+            screen = QGuiApplication::primaryScreen();
+        if (screen)
             win->setPosition(QPoint(screen->geometry().center().x() - win->width() / 2,
-                                        screen->geometry().top()));
+                                    screen->geometry().top()));
     };
 
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -91,13 +97,13 @@ int main(int argc, char *argv[])
                 QCoreApplication::quit();
                 return;
             }
-            // The root window starts hidden with height 0; show it so the
-            // drop animations run, then grab once they have finished.
+            // The root window starts hidden; show it so the drop animations
+            // run, then pump until a frame has actually rendered — on Wayland the
+            // grab returns null until the first frame completes.
             win->setVisible(true);
-            // Pump the event loop repeatedly: the drop animations advance on
-            // timers/frame callbacks, so a single processEvents pass leaves them
-            // mid-flight (the captured height was 500 of 1296).
-            for (int i = 0; i < 12; ++i) {
+            win->raise();
+            win->requestActivate();
+            for (int i = 0; i < 30 && win->grabWindow().isNull(); ++i) {
                 QThread::msleep(100);
                 QCoreApplication::processEvents();
             }
