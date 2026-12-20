@@ -185,6 +185,50 @@ Rectangle {
             spacing: 10
 
             Text {
+                text: "Drawer width"
+                color: "#c0caf5"
+                Layout.preferredWidth: 130
+                horizontalAlignment: Text.AlignRight
+                verticalAlignment: Text.AlignVCenter
+            }
+            SpinBox {
+                from: 200
+                to: 3000
+                stepSize: 20
+                Layout.preferredWidth: 130
+                Layout.minimumHeight: 34
+                value: settings.drawerFixedWidth
+                onValueModified: settings.drawerFixedWidth = value
+            }
+            Text {
+                text: "px"
+                color: "#565f89"
+                font.pixelSize: 11
+                Layout.preferredWidth: 28
+                verticalAlignment: Text.AlignVCenter
+            }
+            SpinBox {
+                from: 10
+                to: 100
+                Layout.preferredWidth: 130
+                Layout.minimumHeight: 34
+                value: settings.drawerPercentWidth
+                onValueModified: settings.drawerPercentWidth = value
+            }
+            Text {
+                text: "%"
+                color: "#565f89"
+                font.pixelSize: 11
+                Layout.preferredWidth: 28
+                verticalAlignment: Text.AlignVCenter
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+
+            Text {
                 text: "Background"
                 color: "#c0caf5"
                 Layout.preferredWidth: 130

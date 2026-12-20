@@ -5,6 +5,10 @@
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
 #include <QQmlContext>
+#include <QDir>
+#include <QFile>
+#include <QTextStream>
+#include <QTimer>
 #include <QThread>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -73,6 +77,46 @@ int main(int argc, char *argv[])
         ls->setLayer(LayerShellQt::Window::LayerBackground);
         ls->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
         ls->setScope(QStringLiteral("arctosconsole"));
+    }
+
+    if (qEnvironmentVariableIsEmpty("ARCTOS_CAPTURE") == false) {
+        qDebug() << "capture: armed";
+        QTimer::singleShot(1500, [&engine]() {
+            qDebug() << "capture: fired";
+            QDir().mkpath(QStringLiteral("/tmp/opencode/capture"));
+            auto *w = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+            qDebug() << "capture: win" << (w ? "ok" : "null");
+            auto *win = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+            if (!win) {
+                QCoreApplication::quit();
+                return;
+            }
+            // The root window starts hidden with height 0; show it so the
+            // drop animations run, then grab once they have finished.
+            win->setVisible(true);
+            // Pump the event loop repeatedly: the drop animations advance on
+            // timers/frame callbacks, so a single processEvents pass leaves them
+            // mid-flight (the captured height was 500 of 1296).
+            for (int i = 0; i < 12; ++i) {
+                QThread::msleep(100);
+                QCoreApplication::processEvents();
+            }
+            const QImage img = win->grabWindow();
+            bool ok = img.isNull() ? false : img.save(QStringLiteral("/tmp/opencode/capture/main.png"));
+            if (!img.isNull())
+                img.scaled(img.width() / 2, img.height() / 2, Qt::KeepAspectRatio).save(QStringLiteral("/tmp/opencode/capture/main_small.png"));
+            qDebug() << "capture: null" << img.isNull() << "saved" << ok << img.size();
+            QFile diag(QStringLiteral("/tmp/opencode/capture/diag.txt"));
+            if (diag.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                QTextStream out(&diag);
+                auto screen = QGuiApplication::primaryScreen();
+                out << "pos " << win->position().x() << "," << win->position().y()
+                    << " size " << win->size().width() << "," << win->height()
+                    << " screen " << screen->geometry().width() << "," << screen->geometry().height()
+                    << " dpr " << win->devicePixelRatio() << "\n";
+            }
+            QCoreApplication::quit();
+        });
     }
 
     // Tray icon replaces the old widget.qml window: the popup proved unreliable

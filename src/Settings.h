@@ -18,6 +18,8 @@ class Settings : public QObject {
     Q_PROPERTY(QString drawerSizeMode READ drawerSizeMode WRITE setDrawerSizeMode NOTIFY settingsChanged)
     Q_PROPERTY(int drawerFixedHeight READ drawerFixedHeight WRITE setDrawerFixedHeight NOTIFY settingsChanged)
     Q_PROPERTY(int drawerPercentHeight READ drawerPercentHeight WRITE setDrawerPercentHeight NOTIFY settingsChanged)
+    Q_PROPERTY(int drawerFixedWidth READ drawerFixedWidth WRITE setDrawerFixedWidth NOTIFY settingsChanged)
+    Q_PROPERTY(int drawerPercentWidth READ drawerPercentWidth WRITE setDrawerPercentWidth NOTIFY settingsChanged)
     Q_PROPERTY(QColor foreground READ foreground WRITE setForeground NOTIFY settingsChanged)
     Q_PROPERTY(QColor background READ background WRITE setBackground NOTIFY settingsChanged)
 public:
@@ -33,6 +35,8 @@ public:
     QString drawerSizeMode() const;
     int drawerFixedHeight() const;
     int drawerPercentHeight() const;
+    int drawerFixedWidth() const;
+    int drawerPercentWidth() const;
     QColor foreground() const;
     QColor background() const;
 
@@ -46,6 +50,8 @@ public:
     void setDrawerSizeMode(const QString &mode);
     void setDrawerFixedHeight(int height);
     void setDrawerPercentHeight(int percent);
+    void setDrawerFixedWidth(int width);
+    void setDrawerPercentWidth(int percent);
     void setForeground(const QColor &color);
     void setBackground(const QColor &color);
 
@@ -65,6 +71,8 @@ private:
     QString m_drawerSizeMode = QStringLiteral("fixed");
     int m_drawerFixedHeight = 520;
     int m_drawerPercentHeight = 55;
+    int m_drawerFixedWidth = 1200;
+    int m_drawerPercentWidth = 60;
     QColor m_foreground{255, 255, 255};
     QColor m_background{26, 27, 38};
 };

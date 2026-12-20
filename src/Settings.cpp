@@ -22,6 +22,8 @@ Settings::Settings(QObject *parent)
     m_drawerSizeMode = settings.value(QStringLiteral("drawerSizeMode"), m_drawerSizeMode).toString();
     m_drawerFixedHeight = settings.value(QStringLiteral("drawerFixedHeight"), m_drawerFixedHeight).toInt();
     m_drawerPercentHeight = settings.value(QStringLiteral("drawerPercentHeight"), m_drawerPercentHeight).toInt();
+    m_drawerFixedWidth = settings.value(QStringLiteral("drawerFixedWidth"), m_drawerFixedWidth).toInt();
+    m_drawerPercentWidth = settings.value(QStringLiteral("drawerPercentWidth"), m_drawerPercentWidth).toInt();
     m_foreground = settings.value(QStringLiteral("foreground"), QColor(255, 255, 255)).value<QColor>();
     m_background = settings.value(QStringLiteral("background"), QColor(26, 27, 38)).value<QColor>();
 }
@@ -36,6 +38,8 @@ int Settings::backgroundOpacity() const { return m_backgroundOpacity; }
 QString Settings::drawerSizeMode() const { return m_drawerSizeMode; }
 int Settings::drawerFixedHeight() const { return m_drawerFixedHeight; }
 int Settings::drawerPercentHeight() const { return m_drawerPercentHeight; }
+int Settings::drawerFixedWidth() const { return m_drawerFixedWidth; }
+int Settings::drawerPercentWidth() const { return m_drawerPercentWidth; }
 QColor Settings::foreground() const { return m_foreground; }
 QColor Settings::background() const { return m_background; }
 
@@ -126,6 +130,24 @@ void Settings::setDrawerPercentHeight(int percent)
         return;
     m_drawerPercentHeight = percent;
     store().setValue(QStringLiteral("drawerPercentHeight"), percent);
+    emit settingsChanged();
+}
+
+void Settings::setDrawerFixedWidth(int width)
+{
+    if (m_drawerFixedWidth == width)
+        return;
+    m_drawerFixedWidth = width;
+    store().setValue(QStringLiteral("drawerFixedWidth"), width);
+    emit settingsChanged();
+}
+
+void Settings::setDrawerPercentWidth(int percent)
+{
+    if (m_drawerPercentWidth == percent)
+        return;
+    m_drawerPercentWidth = percent;
+    store().setValue(QStringLiteral("drawerPercentWidth"), percent);
     emit settingsChanged();
 }
 

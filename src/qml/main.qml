@@ -5,11 +5,14 @@ import ArctosConsole 1.0
 
 Window {
     id: root
-    width: Screen.width
+    width: targetWidth
     height: 0
     property int targetHeight: settings.drawerSizeMode === "fixed"
         ? settings.drawerFixedHeight
         : Math.round(Screen.height * settings.drawerPercentHeight / 100)
+    property int targetWidth: settings.drawerSizeMode === "fixed"
+        ? settings.drawerFixedWidth
+        : Math.round(Screen.width * settings.drawerPercentWidth / 100)
     property bool settingsOpen: false
     visible: false
     color: settings.backgroundMode === "image" ? "#000000" : settings.background
@@ -168,6 +171,14 @@ Window {
         id: dropAnim
         from: 0
         to: root.targetHeight
+        duration: 180
+        easing.type: Easing.OutCubic
+    }
+
+    PropertyAnimation on width {
+        id: dropAnimWidth
+        from: Screen.width
+        to: root.targetWidth
         duration: 180
         easing.type: Easing.OutCubic
     }

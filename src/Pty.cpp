@@ -49,9 +49,11 @@ bool Pty::start()
     }
 
     if (pid == 0) {
-        // Child: exec the shell.
+        // Child: exec the shell. argv[0] must be the shell's own name; with "sh"
+        // zsh treats itself as a plain sh and skips the prompt setup (bare $ prompt).
+        const QByteArray name = QString::fromUtf8(shellData).section('/', -1).toUtf8();
         setsid();
-        execl(shell, "sh", (char *)nullptr);
+        execl(shell, name.constData(), (char *)nullptr);
         _exit(127);
     }
 
