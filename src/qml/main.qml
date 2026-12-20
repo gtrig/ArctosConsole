@@ -6,7 +6,9 @@ import ArctosConsole 1.0
 Window {
     id: root
     width: targetWidth
-    height: 0
+    // Non-zero initial height: zero-area surfaces are dropped by the
+    // compositor on map, so the drop animation would never run.
+    height: targetHeight
     property int targetHeight: settings.drawerSizeMode === "fixed"
         ? settings.drawerFixedHeight
         : Math.round(Screen.height * settings.drawerPercentHeight / 100)
