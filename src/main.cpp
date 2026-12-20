@@ -16,21 +16,74 @@
 #include <QQuickWindow>
 #include <QSystemTrayIcon>
 #include <QMenu>
+#include <QSurfaceFormat>
+#include <QFileInfo>
+#include <QProcess>
 
 #include "Controls.h"
+#include "GlobalShortcuts.h"
 #include "LayerShellQt.h"
 #include "SessionManager.h"
 #include "Settings.h"
 #include "TerminalView.h"
 #include "VTermBridge.h"
 
+static bool useOverlayMode()
+{
+    if (QGuiApplication::platformName() != QLatin1String("wayland"))
+        return false;
+    const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
+    const bool layerShellDesktop = desktop.contains(QLatin1String("Hyprland"), Qt::CaseInsensitive)
+        || desktop.contains(QLatin1String("sway"), Qt::CaseInsensitive)
+        || desktop.contains(QLatin1String("niri"), Qt::CaseInsensitive)
+        || desktop.contains(QLatin1String("river"), Qt::CaseInsensitive);
+    return !layerShellDesktop;
+}
+
+static void installDesktopFile(const char *argv0)
+{
+    const QString appId = QStringLiteral("io.arctosweblabs.ArctosConsole");
+    const QString dir = QDir::homePath() + QStringLiteral("/.local/share/applications");
+    QDir().mkpath(dir);
+    QFile file(dir + QLatin1Char('/') + appId + QStringLiteral(".desktop"));
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
+        return;
+    QTextStream out(&file);
+    const QString exec = QFileInfo(QString::fromLocal8Bit(argv0)).absoluteFilePath();
+    out << "[Desktop Entry]\n"
+        << "Type=Application\n"
+        << "Name=ArctosConsole\n"
+        << "Comment=Drop-down terminal\n"
+        << "Exec=" << exec << "\n"
+        << "Icon=utilities-terminal\n"
+        << "Terminal=false\n"
+        << "Categories=System;TerminalEmulator;\n"
+        << "StartupWMClass=arctosconsole\n";
+    file.close();
+    QProcess::execute(QStringLiteral("update-desktop-database"), {dir});
+}
+
 int main(int argc, char *argv[])
 {
+    installDesktopFile(argv[0]);
+
+    QSurfaceFormat format = QSurfaceFormat::defaultFormat();
+    format.setAlphaBufferSize(8);
+    QSurfaceFormat::setDefaultFormat(format);
+    QQuickWindow::setDefaultAlphaBuffer(true);
+
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("arctosconsole"));
+    app.setDesktopFileName(QStringLiteral("io.arctosweblabs.ArctosConsole"));
+    // The drawer hides instead of closing; quitting with the last visible
+    // window would kill the tray daemon after the first hide.
+    app.setQuitOnLastWindowClosed(false);
+
+    const bool toggleRequested = argc > 1
+        && QString::fromLocal8Bit(argv[1]) == QLatin1String("toggle");
 
     // Toggle mode: talk to a running instance and exit.
-    if (argc > 1 && QString::fromLocal8Bit(argv[1]) == QLatin1String("toggle")) {
+    if (toggleRequested) {
         QLocalSocket sock;
         sock.connectToServer(QStringLiteral("arctosconsole"));
         if (sock.waitForConnected(300)) {
@@ -41,12 +94,15 @@ int main(int argc, char *argv[])
         // Not running yet: fall through and start normally.
     }
 
+    Settings::loadBundledFonts();
+
     qmlRegisterType<VTermBridge>("ArctosConsole", 1, 0, "VTermBridge");
     qmlRegisterType<TerminalView>("ArctosConsole", 1, 0, "TerminalView");
     qmlRegisterType<SessionManager>("ArctosConsole", 1, 0, "SessionManager");
 
     Settings settings;
     Controls controls;
+    controls.setOverlayMode(useOverlayMode());
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("settings"), &settings);
     engine.rootContext()->setContextProperty(QStringLiteral("controls"), &controls);
@@ -54,55 +110,68 @@ int main(int argc, char *argv[])
     if (engine.rootObjects().isEmpty())
         return -1;
 
-    auto placeTopCenter = [](QWindow *win) {
-        // The cursor's screen, not the primary one — with multiple monitors the
-        // window must appear above where the user is working.
-        QScreen *screen = QGuiApplication::screenAt(QCursor::pos());
-        if (!screen)
-            screen = QGuiApplication::primaryScreen();
-        if (screen)
-            win->setPosition(QPoint(screen->geometry().center().x() - win->width() / 2,
-                                    screen->geometry().top()));
-    };
-
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     if (window) {
         controls.setRoot(window);
         window->setFlag(Qt::FramelessWindowHint);
-        placeTopCenter(window);
-        // Position set before mapping is often ignored by compositors;
-        // reapply once the window is actually on screen.
-        window->connect(window, &QQuickWindow::beforeRendering, [window, placeTopCenter]() {
-            placeTopCenter(window);
+        window->setFlag(Qt::WindowStaysOnTopHint);
+        window->setColor(controls.overlayMode() ? Qt::transparent
+                                                : QColor(settings.background()));
+        controls.prepareShow();
+        window->connect(window, &QQuickWindow::visibleChanged, window,
+                        [window, &controls](bool visible) {
+            if (!visible)
+                return;
+            controls.prepareShow();
+            window->raise();
+            window->requestActivate();
         });
-        // On layer-shell compositors (Hyprland/niri/sway) this makes the window
-        // a real layer surface; elsewhere the calls are harmless no-ops.
-        auto *ls = LayerShellQt::Window::get(window);
-        ls->setAnchors(LayerShellQt::Window::AnchorTop);
-        ls->setLayer(LayerShellQt::Window::LayerBackground);
-        ls->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
-        ls->setScope(QStringLiteral("arctosconsole"));
+        // Layer-shell is only valid on compositors that implement it. Calling
+        // Window::get() on GNOME leaves the xdg surface in a broken state.
+        if (!controls.overlayMode()) {
+            auto *ls = LayerShellQt::Window::get(window);
+            ls->setAnchors(LayerShellQt::Window::AnchorTop);
+            ls->setExclusiveZone(0);
+            ls->setLayer(LayerShellQt::Window::LayerOverlay);
+            ls->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+            ls->setWantsToBeOnActiveScreen(true);
+            ls->setScope(QStringLiteral("arctosconsole"));
+        }
     }
+
+    GlobalShortcuts shortcuts;
+    shortcuts.setShortcut(settings.toggleShortcut());
+    QObject::connect(&settings, &Settings::settingsChanged, &shortcuts, [&]() {
+        shortcuts.setShortcut(settings.toggleShortcut());
+    });
+    QObject::connect(&shortcuts, &GlobalShortcuts::activated, &controls, &Controls::toggleDrawer);
+    QTimer::singleShot(0, &shortcuts, &GlobalShortcuts::start);
+
+    if (toggleRequested)
+        controls.toggleDrawer();
 
     if (qEnvironmentVariableIsEmpty("ARCTOS_CAPTURE") == false) {
         qDebug() << "capture: armed";
-        QTimer::singleShot(1500, [&engine]() {
+        QTimer::singleShot(1500, [&engine, &controls]() {
             qDebug() << "capture: fired";
             QDir().mkpath(QStringLiteral("/tmp/opencode/capture"));
-            auto *w = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-            qDebug() << "capture: win" << (w ? "ok" : "null");
             auto *win = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+            qDebug() << "capture: win" << (win ? "ok" : "null");
             if (!win) {
                 QCoreApplication::quit();
                 return;
             }
-            // The root window starts hidden; show it so the drop animations
-            // run, then pump until a frame has actually rendered — on Wayland the
-            // grab returns null until the first frame completes.
+            if (!controls.drawerOpen())
+                controls.toggleDrawer();
             win->setVisible(true);
             win->raise();
             win->requestActivate();
             for (int i = 0; i < 30 && win->grabWindow().isNull(); ++i) {
+                QThread::msleep(100);
+                QCoreApplication::processEvents();
+            }
+            // Give the drawer animation and first shell paint time to land.
+            for (int i = 0; i < 20; ++i) {
                 QThread::msleep(100);
                 QCoreApplication::processEvents();
             }
@@ -114,7 +183,7 @@ int main(int argc, char *argv[])
             QFile diag(QStringLiteral("/tmp/opencode/capture/diag.txt"));
             if (diag.open(QIODevice::WriteOnly | QIODevice::Text)) {
                 QTextStream out(&diag);
-                auto screen = QGuiApplication::primaryScreen();
+                auto screen = win->screen() ? win->screen() : QGuiApplication::primaryScreen();
                 out << "pos " << win->position().x() << "," << win->position().y()
                     << " size " << win->size().width() << "," << win->height()
                     << " screen " << screen->geometry().width() << "," << screen->geometry().height()
@@ -140,15 +209,18 @@ int main(int argc, char *argv[])
     tray->setContextMenu(menu);
     tray->show();
 
-    // Listen for toggle commands from `arctosconsole toggle`. A stale socket
-    // file left by a crashed instance can block listen; remove it once, then retry.
+    // Listen for toggle commands from `arctosconsole toggle`. Only unlink a
+    // stale socket after listen fails: removing a live instance's socket makes
+    // later toggles start a second hidden daemon instead of showing the drawer.
     QLocalServer server;
-    QLocalServer::removeServer(QStringLiteral("arctosconsole"));
-    bool listening = false;
-    for (int attempt = 0; attempt < 10 && !listening; ++attempt) {
-        listening = server.listen(QStringLiteral("arctosconsole"));
-        if (!listening)
-            QThread::msleep(100);
+    bool listening = server.listen(QStringLiteral("arctosconsole"));
+    if (!listening) {
+        QLocalServer::removeServer(QStringLiteral("arctosconsole"));
+        for (int attempt = 0; attempt < 10 && !listening; ++attempt) {
+            listening = server.listen(QStringLiteral("arctosconsole"));
+            if (!listening)
+                QThread::msleep(100);
+        }
     }
     if (!listening)
         fprintf(stderr, "toggle server not listening: %s\n", qPrintable(server.errorString()));
@@ -164,6 +236,8 @@ int main(int argc, char *argv[])
             qDebug() << "toggle: drawer" << (controls.drawerOpen() ? "open" : "closed")
                      << "win visible" << (w ? w->isVisible() : false) << "size"
                      << (w ? QString("%1x%2").arg(w->width()).arg(w->height()) : QStringLiteral("?"));
+        } else if (cmd.contains("settings")) {
+            controls.openSettings();
         }
         conn->deleteLater();
     });
