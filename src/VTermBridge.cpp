@@ -96,10 +96,16 @@ void VTermBridge::resize(int rows, int cols)
     if (rows == this->rows() && cols == this->cols())
         return;
     qDebug("[resize] vterm_set_size rows=%d cols=%d", rows, cols);
-    vterm_set_size(m_vt, rows, cols);
-    // resize_buffer reallocates libvterm's sb_buffer to the new cols; remember
-    // the capacity so sbPop clamps its writes to it.
+    // libvterm's resize pushes the current screen lines into scrollback and
+    // then pops them back to refill the resized screen. If earlier lines are
+    // still in history, the pop hands back stale rows and the screen fills
+    // with duplicates/fragments, so drop history whenever the size changes.
+    m_history.clear();
+    m_scrollOffset = 0;
+    // Remember the new capacity before set_size: libvterm reallocates
+    // sb_buffer to the new cols inside the call and may pop into it immediately.
     m_sbCapacity = cols;
+    vterm_set_size(m_vt, rows, cols);
     m_pty->resize(rows, cols);
     scheduleRefresh();
 }
@@ -306,7 +312,10 @@ int VTermBridge::sbPop(int cols, VTermScreenCell *cells, void *user)
     auto *self = static_cast<VTermBridge *>(user);
     if (self->m_history.isEmpty())
         return 0;
-    const QVector<Cell> &line = self->m_history.takeFirst();
+    // Stack semantics: the push stored lines top-first, and libvterm's
+    // resize backfill refills the screen bottom-up, so pop the most recent
+    // line to restore the original layout.
+    const QVector<Cell> &line = self->m_history.takeLast();
     // libvterm sizes its scrollback scratch buffer for the current (possibly
     // shrunk) screen width, so never write past cols or the popped width; an
     // oversized write corrupts the heap and a zero width spins the reflow loop.
