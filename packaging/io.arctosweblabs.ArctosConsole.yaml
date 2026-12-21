@@ -1,0 +1,40 @@
+app-id: io.arctosweblabs.ArctosConsole
+runtime: org.kde.Platform
+runtime-version: "6.11"
+sdk: org.kde.Sdk
+command: /app/bin/arctosconsole
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --device=input
+modules:
+  - name: libvterm
+    buildsystem: simple
+    build-commands:
+      - make -j$(nproc)
+      - make install PREFIX=/app
+    sources:
+      - type: git
+        url: https://github.com/neovim/libvterm.git
+        commit: v0.3.3
+  - name: layer-shell-qt
+    buildsystem: cmake
+    build-commands:
+      - cmake -B build -DCMAKE_INSTALL_PREFIX=/app -DCMAKE_BUILD_TYPE=Release
+      - cmake --build build -j$(nproc)
+      - cmake --install build --strip
+    sources:
+      - type: git
+        url: https://github.com/KDE/layer-shell-qt.git
+        commit: v6.8.4
+  - name: arctosconsole
+    buildsystem: cmake
+    build-commands:
+      - rm -rf build
+      - cmake -B build -DCMAKE_INSTALL_PREFIX=/app -DCMAKE_BUILD_TYPE=Release -DCMAKE_LIBRARY_PATH=/app/lib
+      - cmake --build build -j$(nproc)
+      - cmake --install build --strip
+    sources:
+      - type: git
+        path: ..
+        commit: HEAD
