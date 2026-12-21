@@ -376,12 +376,13 @@ Item {
         visible: root.useSplit
     }
 
-    // Frosted glass: matte diffusion, not blur or caustics. The wallpaper is
-    // sampled in 10px tiles from a magnified (downscaled-then-smoothed) source
-    // and displaced by pseudo-random high-frequency jitter, then veiled with
-    // matte grain, a diffusion vignette and a soft frost rim. Fill-only mode
-    // still shows haze, grain, vignette and rim. Reuses warpImage; falls back
-    // gracefully if the image is not Ready.
+    // Frosted glass: uniform diffusion. The wallpaper is drawn from a
+    // downscaled source rect (smaller source -> full destination) so
+    // interpolation blurs detail uniformly — no tiles, no jitter, no
+    // patchiness. A milky frost veil and fine grain sit on top; the rim
+    // is a soft white gradient fading inward. Fill-only mode still shows
+    // the veil, grain and rim. Reuses warpImage; falls back gracefully
+    // if the image is not Ready.
     Canvas {
         id: frostedCanvas
         anchors.fill: parent
@@ -394,20 +395,6 @@ Item {
             function pseudo(x, y) {
                 const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
                 return v - Math.floor(v);
-            }
-            function frostBlob(cx, cy, rx, ry, peak) {
-                ctx.save();
-                ctx.translate(cx, cy);
-                ctx.scale(rx, ry);
-                const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-                g.addColorStop(0, "rgba(255,255,255," + peak + ")");
-                g.addColorStop(0.6, "rgba(255,255,255," + (peak * 0.5) + ")");
-                g.addColorStop(1, "rgba(255,255,255,0)");
-                ctx.fillStyle = g;
-                ctx.beginPath();
-                ctx.arc(0, 0, 1, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
             }
             function edgeBand(x, y, w, h, x0, y0, x1, y1, rgb, peak) {
                 const g = ctx.createLinearGradient(x0, y0, x1, y1);
@@ -422,83 +409,51 @@ Item {
             ctx.fillRect(0, 0, width, height);
 
             if (root.imageMode && warpImage.status === Image.Ready && warpImage.implicitWidth > 0) {
-                const tile = 10;
-                const diffusion = 2.2 + root.amount * 2.8; // source magnification
-                const jitter = root.amount * 5;             // high-frequency scatter
-                const scale = Math.max(width / warpImage.implicitWidth, height / warpImage.implicitHeight);
-                const dw = warpImage.implicitWidth * scale;
-                const dh = warpImage.implicitHeight * scale;
+                // Downscale the wallpaper: smaller source rect -> full
+                // destination. The interpolation blurs detail uniformly.
+                // Higher amount -> smaller source -> stronger frost.
+                const srcW = Math.max(1, warpImage.implicitWidth * (0.28 - 0.13 * root.amount));
+                const srcH = Math.max(1, warpImage.implicitHeight * (0.28 - 0.13 * root.amount));
+                const scale = Math.max(width / srcW, height / srcH);
+                const dw = srcW * scale;
+                const dh = srcH * scale;
                 const ox = (width - dw) / 2;
                 const oy = (height - dh) / 2;
-                const srcRatioX = warpImage.implicitWidth / dw;
-                const srcRatioY = warpImage.implicitHeight / dh;
-                for (let y = 0; y < height; y += tile) {
-                    const h = Math.min(tile, height - y);
-                    for (let x = 0; x < width; x += tile) {
-                        const w = Math.min(tile, width - x);
-                        const cx = x + w / 2;
-                        const cy = y + h / 2;
-                        // Deterministic pseudo-random displacement (matte scatter,
-                        // not a coherent refraction wave). Scales with amount.
-                        const dx = (pseudo(x, y) - 0.5) * 2 * jitter;
-                        const dy = (pseudo(y, x * 7 + 13) - 0.5) * 2 * jitter;
-                        const srcX = (cx + dx - ox) * srcRatioX;
-                        const srcY = (cy + dy - oy) * srcRatioY;
-                        const srcW = w * srcRatioX * diffusion;
-                        const srcH = h * srcRatioY * diffusion;
-                        const clampedX = Math.max(0, Math.min(srcX, Math.max(0, warpImage.implicitWidth - srcW)));
-                        const clampedY = Math.max(0, Math.min(srcY, Math.max(0, warpImage.implicitHeight - srcH)));
-                        ctx.drawImage(warpImage, clampedX, clampedY, srcW, srcH, x, y, w, h);
-                    }
-                }
+                ctx.drawImage(warpImage, 0, 0, srcW, srcH, ox, oy, dw, dh);
             }
 
-            // Diffusion haze: soft milky blobs + uniform veil (also fill-only).
-            const hazePeak = 0.05 + root.amount * 0.11;
-            frostBlob(width * 0.18, height * 0.12, width * 0.30, height * 0.20, hazePeak);
-            frostBlob(width * 0.62, height * 0.08, width * 0.34, height * 0.16, hazePeak);
-            frostBlob(width * 0.90, height * 0.30, width * 0.24, height * 0.26, hazePeak);
-            frostBlob(width * 0.30, height * 0.55, width * 0.32, height * 0.24, hazePeak);
-            frostBlob(width * 0.78, height * 0.72, width * 0.28, height * 0.30, hazePeak);
-            frostBlob(width * 0.12, height * 0.85, width * 0.26, height * 0.18, hazePeak);
-            ctx.fillStyle = "rgba(255,255,255," + (0.04 + root.amount * 0.10) + ")";
+            // Milky frost veil: uniform white diffusion over the blurred image.
+            ctx.fillStyle = "rgba(255,255,255," + (0.28 + root.amount * 0.32) + ")";
             ctx.fillRect(0, 0, width, height);
 
-            // Matte grain: dense soft speckles, density and alpha scale with amount.
-            const density = 0.25 + root.amount * 0.55;
-            const grainAlpha = 0.12 + root.amount * 0.30;
-            for (let y = 0; y < height; y += 3) {
-                for (let x = 0; x < width; x += 3) {
-                    const p = pseudo(x * 13, y * 17);
-                    if (p > density)
+            // Fine frost grain: uniform, low-opacity 1px speckles. This is
+            // the matte texture of frosted glass — not dense black/white dots.
+            const density = 0.12 + root.amount * 0.18;
+            const grainAlpha = 0.06 + root.amount * 0.10;
+            for (let y = 0; y < height; y += 2) {
+                for (let x = 0; x < width; x += 2) {
+                    if (pseudo(x * 17, y * 19) > density)
                         continue;
-                    ctx.fillStyle = p < 0.5
-                        ? "rgba(255,255,255," + grainAlpha + ")"
-                        : "rgba(0,0,0," + grainAlpha + ")";
-                    ctx.fillRect(x, y, 2, 2);
+                    ctx.fillStyle = "rgba(255,255,255," + grainAlpha + ")";
+                    ctx.fillRect(x, y, 1, 1);
                 }
             }
 
-            // Diffusion vignette: soft darkening toward the edges.
+            // Soft diffusion vignette: gentle darkening toward the edges.
             const radius = Math.sqrt(width * width + height * height) * 0.52;
             const vg = ctx.createRadialGradient(width / 2, height / 2, radius * 0.18, width / 2, height / 2, radius);
             vg.addColorStop(0, "rgba(0,0,0,0)");
-            vg.addColorStop(1, "rgba(0,0,0," + (0.08 + root.amount * 0.20) + ")");
+            vg.addColorStop(1, "rgba(0,0,0," + (0.04 + root.amount * 0.12) + ")");
             ctx.fillStyle = vg;
             ctx.fillRect(0, 0, width, height);
 
-            // Edge frost: bright diffused rim fading inward, plus a darker
-            // outer edge. Gradients fade to zero — no hard border line.
-            const outerBand = 8 + root.amount * 14;
-            const frostBand = 18 + root.amount * 44;
-            edgeBand(0, 0, width, outerBand, 0, 0, 0, outerBand, "8,10,18", 0.18 + root.amount * 0.28);
-            edgeBand(0, height - outerBand, width, outerBand, 0, height, 0, height - outerBand, "8,10,18", 0.18 + root.amount * 0.28);
-            edgeBand(0, 0, outerBand, height, 0, 0, outerBand, 0, "8,10,18", 0.18 + root.amount * 0.28);
-            edgeBand(width - outerBand, 0, outerBand, height, width, 0, width - outerBand, 0, "8,10,18", 0.18 + root.amount * 0.28);
-            edgeBand(0, 0, width, frostBand, 0, 0, 0, frostBand, "255,255,255", 0.10 + root.amount * 0.24);
-            edgeBand(0, height - frostBand, width, frostBand, 0, height, 0, height - frostBand, "255,255,255", 0.10 + root.amount * 0.24);
-            edgeBand(0, 0, frostBand, height, 0, 0, frostBand, 0, "255,255,255", 0.10 + root.amount * 0.24);
-            edgeBand(width - frostBand, 0, frostBand, height, width, 0, width - frostBand, "255,255,255", 0.10 + root.amount * 0.24);
+            // Edge frost: bright diffused rim only — no dark outer band.
+            // Gradients fade to zero — no hard border line.
+            const frostBand = 12 + root.amount * 28;
+            edgeBand(0, 0, width, frostBand, 0, 0, 0, frostBand, "255,255,255", 0.12 + root.amount * 0.20);
+            edgeBand(0, height - frostBand, width, frostBand, 0, height, 0, height - frostBand, "255,255,255", 0.12 + root.amount * 0.20);
+            edgeBand(0, 0, frostBand, height, 0, 0, frostBand, 0, "255,255,255", 0.12 + root.amount * 0.20);
+            edgeBand(width - frostBand, 0, frostBand, height, width, 0, width - frostBand, 0, "255,255,255", 0.12 + root.amount * 0.20);
         }
         onWidthChanged: root.requestFrostedPaint()
         onHeightChanged: root.requestFrostedPaint()
