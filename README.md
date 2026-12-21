@@ -22,6 +22,30 @@ packaging/build-deb.sh
 
 The package is written to `dist/arctosconsole_<version>_<arch>.deb`.
 
+## RPM package
+
+```sh
+packaging/build-rpm.sh
+```
+
+Builds from `packaging/arctosconsole.spec` (requires `rpmbuild` and the
+build dependencies listed in the spec) and writes the package to
+`dist/arctosconsole-<version>...rpm`. On Fedora, `rpmbuild -ba` can also
+be run directly on the spec with the source tarball from `build-rpm.sh`
+in the SOURCES directory.
+
+## Flatpak package
+
+```sh
+packaging/build-flatpak.sh
+```
+
+Builds into a local Flatpak repo using `packaging/io.arctosweblabs.ArctosConsole.json`.
+Requires `flatpak-builder` and the `org.kde.Platform` runtime/SDK
+(`flatpak install org.kde.Platform org.kde.Gcc`). libvterm 0.3.3 is built
+from source as a module; the layer-shell interface comes from the KDE
+Platform runtime.
+
 ## Logging
 
 Diagnostic logs and warnings are off by default. Turn them on with any of:

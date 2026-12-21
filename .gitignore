@@ -1,6 +1,9 @@
 build/
 build-deb/
 dist/
+rpm-build/
+flatpak-local/
 *.deb
+*.rpm
 *.o
 *.so
