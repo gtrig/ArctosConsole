@@ -376,16 +376,16 @@ Item {
         visible: root.useSplit
     }
 
-    // Frosted glass: full-resolution per-pixel distortion. The
-    // wallpaper is drawn at native resolution, then rebuilt pixel
-    // by pixel: each output pixel samples the source at a position
-    // displaced by a bilinearly interpolated random grid (smooth,
-    // so no tile seams) plus per-pixel jitter. Bright/dark speckles
-    // give the sandy frost texture seen in a photo through rough
-    // glass. The result is painted back with putImageData, so no
-    // half-resolution upscaling or blockiness. Fill-only mode still
-    // shows the veil, grain and rim. Reuses warpImage; falls back
-    // gracefully if the image is not Ready.
+    // Frosted glass: sinusoidal per-pixel distortion + diffusion.
+    // The wallpaper is drawn at native resolution, then rebuilt
+    // pixel by pixel: each output pixel samples the source at a
+    // position displaced by a low-frequency sinusoidal field plus a
+    // small high-frequency component (smooth, no tile seams).
+    // A 3-tap neighbourhood average diffuses the result. Bright/dark
+    // speckles and soft frost blobs give the sandy texture. The
+    // result is painted back with putImageData. Fill-only mode shows
+    // the same grain + blobs on the fill. Reuses warpImage; falls
+    // back gracefully if the image is not Ready.
     Canvas {
         id: frostedCanvas
         anchors.fill: parent
@@ -407,6 +407,20 @@ Item {
                 ctx.fillStyle = g;
                 ctx.fillRect(x, y, w, h);
             }
+            function frostBlob(cx, cy, rx, ry, peak) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.scale(rx, ry);
+                const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+                g.addColorStop(0, "rgba(255,255,255," + peak + ")");
+                g.addColorStop(0.6, "rgba(255,255,255," + (peak * 0.5) + ")");
+                g.addColorStop(1, "rgba(255,255,255,0)");
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(0, 0, 1, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
 
             ctx.fillStyle = root.cssColor(root.fillColor);
             ctx.fillRect(0, 0, width, height);
@@ -421,19 +435,12 @@ Item {
                 const dest = ctx.createImageData(width, height);
                 const destData = dest.data;
 
-                // Random displacement grid, bilinearly interpolated so
-                // displacement is continuous across the whole image.
-                const cell = 28;
-                const gw = Math.ceil(width / cell) + 1;
-                const gh = Math.ceil(height / cell) + 1;
-                const gridX = new Array(gw * gh);
-                const gridY = new Array(gw * gh);
-                for (let gy = 0; gy < gh; ++gy) {
-                    for (let gx = 0; gx < gw; ++gx) {
-                        gridX[gy * gw + gx] = (pseudo(gx * 13.7, gy * 19.3) - 0.5) * 2;
-                        gridY[gy * gw + gx] = (pseudo(gx * 17.3 + 7, gy * 13.7 + 11) - 0.5) * 2;
-                    }
-                }
+                const amp = 6 + root.amount * 10; // 6..16px
+                const high = root.amount * 5; // small high-frequency component
+                const grainDensity = 0.2 + root.amount * 0.2;
+                const grainStrength = 0.15 + root.amount * 0.2;
+                const veil = 0.2 + root.amount * 0.2;
+
                 function samplePixel(px, py) {
                     const cx = Math.max(0, Math.min(width - 1, Math.round(px)));
                     const cy = Math.max(0, Math.min(height - 1, Math.round(py)));
@@ -441,36 +448,22 @@ Item {
                     return [srcData[idx], srcData[idx + 1], srcData[idx + 2], srcData[idx + 3]];
                 }
 
-                const amp = 7 + root.amount * 9; // 7..16px at full resolution
-                const jitterAmp = 1.5 * root.amount;
-                const grainDensity = 0.28 + root.amount * 0.35;
-                const grainStrength = 0.35 + root.amount * 0.4;
-                const veil = 0.18 + root.amount * 0.22;
-
                 for (let y = 0; y < height; ++y) {
-                    const fy = y / cell;
-                    const iy = Math.min(Math.max(0, Math.floor(fy)), gh - 2);
-                    const ty = fy - iy;
                     for (let x = 0; x < width; ++x) {
-                        const fx = x / cell;
-                        const ix = Math.min(Math.max(0, Math.floor(fx)), gw - 2);
-                        const tx = fx - ix;
-                        // Bilinear interpolation of the displacement field.
-                        const g0 = gridX[iy * gw + ix], g1 = gridX[iy * gw + ix + 1];
-                        const g2 = gridX[(iy + 1) * gw + ix], g3 = gridX[(iy + 1) * gw + ix + 1];
-                        const dx = (g0 * (1 - tx) * (1 - ty) + g1 * tx * (1 - ty)
-                            + g2 * (1 - tx) * ty + g3 * tx * ty) * amp
-                            + (pseudo(x * 19, y * 23) - 0.5) * 2 * jitterAmp;
-                        const h0 = gridY[iy * gw + ix], h1 = gridY[iy * gw + ix + 1];
-                        const h2 = gridY[(iy + 1) * gw + ix], h3 = gridY[(iy + 1) * gw + ix + 1];
-                        const dy = (h0 * (1 - tx) * (1 - ty) + h1 * tx * (1 - ty)
-                            + h2 * (1 - tx) * ty + h3 * tx * ty) * amp
-                            + (pseudo(x * 23, y * 19) - 0.5) * 2 * jitterAmp;
+                        const dx = amp * Math.sin(x * 0.007 + y * 0.005 + 0.4)
+                            + high * Math.sin(x * 0.03 + y * 0.02);
+                        const dy = amp * Math.cos(x * 0.006 + y * 0.009 + 1.1)
+                            + high * Math.cos(x * 0.04 + y * 0.03);
+                        // 3-tap diffusion: centre + right + lower, weighted.
+                        const p0 = samplePixel(x + dx, y + dy);
+                        const p1 = samplePixel(x + dx + 1, y + dy);
+                        const p2 = samplePixel(x + dx, y + dy + 1);
+                        let r = p0[0] * 0.6 + p1[0] * 0.2 + p2[0] * 0.2;
+                        let g = p0[1] * 0.6 + p1[1] * 0.2 + p2[1] * 0.2;
+                        let b = p0[2] * 0.6 + p1[2] * 0.2 + p2[2] * 0.2;
+                        let a = p0[3] * 0.6 + p1[3] * 0.2 + p2[3] * 0.2;
 
-                        const p = samplePixel(x + dx, y + dy);
-                        let r = p[0], g = p[1], b = p[2], a = p[3];
-
-                        // Sandy frost speckle: bright or dark grain.
+                        // Sandy frost speckle.
                         const gp = pseudo(x * 17, y * 19);
                         if (gp < grainDensity) {
                             const mix = grainStrength * (gp / grainDensity);
@@ -496,8 +489,28 @@ Item {
                         destData[idx + 3] = Math.round(a);
                     }
                 }
-                // Paint the distorted image back at native resolution.
                 ctx.putImageData(dest, 0, 0);
+            }
+
+            // Frost texture overlay (both image and fill-only): soft
+            // frost blobs + fine 1px speckles, giving the granular
+            // surface of frosted glass without destroying the image.
+            const hazePeak = 0.04 + root.amount * 0.08;
+            frostBlob(width * 0.18, height * 0.12, width * 0.30, height * 0.20, hazePeak);
+            frostBlob(width * 0.62, height * 0.08, width * 0.34, height * 0.16, hazePeak);
+            frostBlob(width * 0.90, height * 0.30, width * 0.24, height * 0.26, hazePeak);
+            frostBlob(width * 0.30, height * 0.55, width * 0.32, height * 0.24, hazePeak);
+            frostBlob(width * 0.78, height * 0.72, width * 0.28, height * 0.30, hazePeak);
+            frostBlob(width * 0.12, height * 0.85, width * 0.26, height * 0.18, hazePeak);
+            const density = 0.2 + root.amount * 0.2;
+            const grainAlpha = 0.08 + root.amount * 0.12;
+            for (let y = 0; y < height; y += 2) {
+                for (let x = 0; x < width; x += 2) {
+                    if (pseudo(x * 17, y * 19) > density)
+                        continue;
+                    ctx.fillStyle = "rgba(255,255,255," + grainAlpha + ")";
+                    ctx.fillRect(x, y, 1, 1);
+                }
             }
 
             // Soft diffusion vignette: gentle darkening toward the edges.
