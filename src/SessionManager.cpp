@@ -629,6 +629,33 @@ void SessionManager::toggleSplitRatio(int splitId)
     }
 }
 
+void SessionManager::nudgeFocusedSplit(const QString &direction)
+{
+    Tab *tab = currentTab();
+    if (!tab || !tab->root)
+        return;
+    Node *leaf = findNode(tab->root, tab->focusedId);
+    if (!leaf || leaf->split)
+        return;
+    Node *parent = findParent(tab->root, leaf->id);
+    if (!parent || !parent->split)
+        return;
+    qreal delta = 0.0;
+    if (parent->orientation == QLatin1String("vertical")) {
+        if (direction == QLatin1String("left"))
+            delta = -0.05;
+        else if (direction == QLatin1String("right"))
+            delta = 0.05;
+    } else {
+        if (direction == QLatin1String("up"))
+            delta = -0.05;
+        else if (direction == QLatin1String("down"))
+            delta = 0.05;
+    }
+    if (delta != 0.0)
+        setSplitRatio(parent->id, parent->ratio + delta);
+}
+
 void SessionManager::setSplitRatio(int splitId, qreal ratio)
 {
     for (Tab &tab : m_tabs) {

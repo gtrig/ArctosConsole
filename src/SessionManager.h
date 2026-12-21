@@ -59,6 +59,10 @@ public:
     // side holding the focused leaf expands to the maximum (0.85 / 0.15),
     // collapsing back to 0.5 when already expanded.
     Q_INVOKABLE void toggleSplitRatio(int splitId);
+    // Nudge the parent split of the focused leaf by ±0.05 in the given
+    // direction ("left", "right", "up", "down"): left/up shrink the first
+    // child, right/down grow it. Clamped to 0.15..0.85 by setSplitRatio.
+    Q_INVOKABLE void nudgeFocusedSplit(const QString &direction);
 
 signals:
     void sessionsChanged();

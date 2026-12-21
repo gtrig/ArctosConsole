@@ -284,6 +284,14 @@ Window {
             event.accepted = true;
             return;
         }
+        if (ctrlShift && (event.key === Qt.Key_Left || event.key === Qt.Key_Right
+                || event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+            sessions.nudgeFocusedSplit(event.key === Qt.Key_Left ? "left"
+                : event.key === Qt.Key_Right ? "right"
+                : event.key === Qt.Key_Up ? "up" : "down");
+            event.accepted = true;
+            return;
+        }
         if (ctrlShift && event.key === Qt.Key_O) {
             sessions.splitFocused("horizontal");
             event.accepted = true;
