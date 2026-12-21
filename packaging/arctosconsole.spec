@@ -6,15 +6,17 @@
 
 Name:           arctosconsole
 Version:       %{version}
-Sources:       %{name}-%{version}.tar.gz
+Source0:       %{name}-%{version}.tar.gz
 Release:       1%{?distro}
 Summary:       Yakuake-style drop-down terminal for Wayland
 License:       GPLv3+
 URL:           https://github.com/ArctosWebLabs/ArctosConsole
-Description:   ArctosConsole is a drop-down terminal for Wayland desktops,
-               modelled on Yakuake. It runs as a single-instance daemon and
-               is toggled with 'arctosconsole toggle'. It supports tabs,
-               splits, global hotkeys, and a settings drawer.
+
+%description
+ArctosConsole is a drop-down terminal for Wayland desktops,
+modelled on Yakuake. It runs as a single-instance daemon and
+is toggled with 'arctosconsole toggle'. It supports tabs,
+splits, global hotkeys, and a settings drawer.
 
 BuildRequires: cmake
 BuildRequires: gcc-c++
@@ -38,13 +40,13 @@ Recommends:     zsh
 %setup
 
 %build
-cmake -B build -DCMAKE_BUILD_TYPE=Release \
+cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
       -DCMAKE_INSTALL_PREFIX=%{_prefix} \
       -DCPACK_GENERATOR="NONE"
-cmake --build build -j%{mprec}
+cmake --build build -j"$(nproc)"
 
 %install
-cmake --install build --strip-all
+DESTDIR=%{buildroot} cmake --install build
 
 %post
 if -x /usr/bin/update-desktop-cache; then
