@@ -386,7 +386,9 @@ static QString canonicalizeShortcut(const QString &shortcut)
     result.replace(QLatin1String("+Plus"), QLatin1String("++"));
     result.replace(QLatin1String("+Minus"), QLatin1String("+-"));
     result.replace(QLatin1String("PgDown"), QLatin1String("PgDn"));
-    result.replace(QLatin1String("+Equal"), QLatin1String("="));
+    result.replace(QLatin1String("+Equal"), QLatin1String("+="));
+    result.replace(QLatin1String("+Insert"), QLatin1String("+Ins"));
+    result.replace(QLatin1String("Insert"), QLatin1String("Ins"));
     if (result == QLatin1String("Ctrl-"))
         result = QLatin1String("Ctrl+-");
     return result;
