@@ -146,6 +146,27 @@ Settings::Settings(QObject *parent)
     m_tabRightShortcut = settings.value(QStringLiteral("tabRightShortcut"), m_tabRightShortcut).toString();
     m_newTabShortcut = settings.value(QStringLiteral("newTabShortcut"), m_newTabShortcut).toString();
     m_closeTabShortcut = settings.value(QStringLiteral("closeTabShortcut"), m_closeTabShortcut).toString();
+    m_tabPageUpShortcut = settings.value(QStringLiteral("tabPageUpShortcut"), m_tabPageUpShortcut).toString();
+    m_tabPageDownShortcut = settings.value(QStringLiteral("tabPageDownShortcut"), m_tabPageDownShortcut).toString();
+    m_copyShortcut = settings.value(QStringLiteral("copyShortcut"), m_copyShortcut).toString();
+    m_pasteShortcut = settings.value(QStringLiteral("pasteShortcut"), m_pasteShortcut).toString();
+    m_pasteInsertShortcut = settings.value(QStringLiteral("pasteInsertShortcut"), m_pasteInsertShortcut).toString();
+    m_copyInsertShortcut = settings.value(QStringLiteral("copyInsertShortcut"), m_copyInsertShortcut).toString();
+    m_newTabShiftShortcut = settings.value(QStringLiteral("newTabShiftShortcut"), m_newTabShiftShortcut).toString();
+    m_closePaneShortcut = settings.value(QStringLiteral("closePaneShortcut"), m_closePaneShortcut).toString();
+    m_splitVerticalShortcut = settings.value(QStringLiteral("splitVerticalShortcut"), m_splitVerticalShortcut).toString();
+    m_splitHorizontalShortcut = settings.value(QStringLiteral("splitHorizontalShortcut"), m_splitHorizontalShortcut).toString();
+    m_nextPaneShortcut = settings.value(QStringLiteral("nextPaneShortcut"), m_nextPaneShortcut).toString();
+    m_previousPaneShortcut = settings.value(QStringLiteral("previousPaneShortcut"), m_previousPaneShortcut).toString();
+    m_resizeLeftShortcut = settings.value(QStringLiteral("resizeLeftShortcut"), m_resizeLeftShortcut).toString();
+    m_resizeRightShortcut = settings.value(QStringLiteral("resizeRightShortcut"), m_resizeRightShortcut).toString();
+    m_resizeUpShortcut = settings.value(QStringLiteral("resizeUpShortcut"), m_resizeUpShortcut).toString();
+    m_resizeDownShortcut = settings.value(QStringLiteral("resizeDownShortcut"), m_resizeDownShortcut).toString();
+    m_fontIncreaseShortcut = settings.value(QStringLiteral("fontIncreaseShortcut"), m_fontIncreaseShortcut).toString();
+    m_fontDecreaseShortcut = settings.value(QStringLiteral("fontDecreaseShortcut"), m_fontDecreaseShortcut).toString();
+    m_fontResetShortcut = settings.value(QStringLiteral("fontResetShortcut"), m_fontResetShortcut).toString();
+    m_resetPaneShortcut = settings.value(QStringLiteral("resetPaneShortcut"), m_resetPaneShortcut).toString();
+    m_resetAllShortcut = settings.value(QStringLiteral("resetAllShortcut"), m_resetAllShortcut).toString();
     m_paneFocusWrap = settings.value(QStringLiteral("paneFocusWrap"), m_paneFocusWrap).toBool();
     m_dividerDoubleClickEnabled = settings.value(QStringLiteral("dividerDoubleClickEnabled"), m_dividerDoubleClickEnabled).toBool();
     m_logging = settings.value(QStringLiteral("logging"), false).toBool();
@@ -176,6 +197,27 @@ QString Settings::tabLeftShortcut() const { return m_tabLeftShortcut; }
 QString Settings::tabRightShortcut() const { return m_tabRightShortcut; }
 QString Settings::newTabShortcut() const { return m_newTabShortcut; }
 QString Settings::closeTabShortcut() const { return m_closeTabShortcut; }
+QString Settings::tabPageUpShortcut() const { return m_tabPageUpShortcut; }
+QString Settings::tabPageDownShortcut() const { return m_tabPageDownShortcut; }
+QString Settings::copyShortcut() const { return m_copyShortcut; }
+QString Settings::pasteShortcut() const { return m_pasteShortcut; }
+QString Settings::pasteInsertShortcut() const { return m_pasteInsertShortcut; }
+QString Settings::copyInsertShortcut() const { return m_copyInsertShortcut; }
+QString Settings::newTabShiftShortcut() const { return m_newTabShiftShortcut; }
+QString Settings::closePaneShortcut() const { return m_closePaneShortcut; }
+QString Settings::splitVerticalShortcut() const { return m_splitVerticalShortcut; }
+QString Settings::splitHorizontalShortcut() const { return m_splitHorizontalShortcut; }
+QString Settings::nextPaneShortcut() const { return m_nextPaneShortcut; }
+QString Settings::previousPaneShortcut() const { return m_previousPaneShortcut; }
+QString Settings::resizeLeftShortcut() const { return m_resizeLeftShortcut; }
+QString Settings::resizeRightShortcut() const { return m_resizeRightShortcut; }
+QString Settings::resizeUpShortcut() const { return m_resizeUpShortcut; }
+QString Settings::resizeDownShortcut() const { return m_resizeDownShortcut; }
+QString Settings::fontIncreaseShortcut() const { return m_fontIncreaseShortcut; }
+QString Settings::fontDecreaseShortcut() const { return m_fontDecreaseShortcut; }
+QString Settings::fontResetShortcut() const { return m_fontResetShortcut; }
+QString Settings::resetPaneShortcut() const { return m_resetPaneShortcut; }
+QString Settings::resetAllShortcut() const { return m_resetAllShortcut; }
 bool Settings::paneFocusWrap() const { return m_paneFocusWrap; }
 bool Settings::dividerDoubleClickEnabled() const { return m_dividerDoubleClickEnabled; }
 bool Settings::logging() const { return m_logging; }
@@ -422,6 +464,216 @@ void Settings::setCloseTabShortcut(const QString &shortcut)
     emit settingsChanged();
 }
 
+void Settings::setTabPageUpShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+PageUp"));
+    if (m_tabPageUpShortcut == next)
+        return;
+    m_tabPageUpShortcut = next;
+    store().setValue(QStringLiteral("tabPageUpShortcut"), m_tabPageUpShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setTabPageDownShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+PageDown"));
+    if (m_tabPageDownShortcut == next)
+        return;
+    m_tabPageDownShortcut = next;
+    store().setValue(QStringLiteral("tabPageDownShortcut"), m_tabPageDownShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setCopyShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+C"));
+    if (m_copyShortcut == next)
+        return;
+    m_copyShortcut = next;
+    store().setValue(QStringLiteral("copyShortcut"), m_copyShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setPasteShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+V"));
+    if (m_pasteShortcut == next)
+        return;
+    m_pasteShortcut = next;
+    store().setValue(QStringLiteral("pasteShortcut"), m_pasteShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setPasteInsertShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Shift+Insert"));
+    if (m_pasteInsertShortcut == next)
+        return;
+    m_pasteInsertShortcut = next;
+    store().setValue(QStringLiteral("pasteInsertShortcut"), m_pasteInsertShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setCopyInsertShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Insert"));
+    if (m_copyInsertShortcut == next)
+        return;
+    m_copyInsertShortcut = next;
+    store().setValue(QStringLiteral("copyInsertShortcut"), m_copyInsertShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setNewTabShiftShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+T"));
+    if (m_newTabShiftShortcut == next)
+        return;
+    m_newTabShiftShortcut = next;
+    store().setValue(QStringLiteral("newTabShiftShortcut"), m_newTabShiftShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setClosePaneShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+W"));
+    if (m_closePaneShortcut == next)
+        return;
+    m_closePaneShortcut = next;
+    store().setValue(QStringLiteral("closePaneShortcut"), m_closePaneShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setSplitVerticalShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+E"));
+    if (m_splitVerticalShortcut == next)
+        return;
+    m_splitVerticalShortcut = next;
+    store().setValue(QStringLiteral("splitVerticalShortcut"), m_splitVerticalShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setSplitHorizontalShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+O"));
+    if (m_splitHorizontalShortcut == next)
+        return;
+    m_splitHorizontalShortcut = next;
+    store().setValue(QStringLiteral("splitHorizontalShortcut"), m_splitHorizontalShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setNextPaneShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+N"));
+    if (m_nextPaneShortcut == next)
+        return;
+    m_nextPaneShortcut = next;
+    store().setValue(QStringLiteral("nextPaneShortcut"), m_nextPaneShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setPreviousPaneShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+P"));
+    if (m_previousPaneShortcut == next)
+        return;
+    m_previousPaneShortcut = next;
+    store().setValue(QStringLiteral("previousPaneShortcut"), m_previousPaneShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setResizeLeftShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+Left"));
+    if (m_resizeLeftShortcut == next)
+        return;
+    m_resizeLeftShortcut = next;
+    store().setValue(QStringLiteral("resizeLeftShortcut"), m_resizeLeftShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setResizeRightShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+Right"));
+    if (m_resizeRightShortcut == next)
+        return;
+    m_resizeRightShortcut = next;
+    store().setValue(QStringLiteral("resizeRightShortcut"), m_resizeRightShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setResizeUpShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+Up"));
+    if (m_resizeUpShortcut == next)
+        return;
+    m_resizeUpShortcut = next;
+    store().setValue(QStringLiteral("resizeUpShortcut"), m_resizeUpShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setResizeDownShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+Down"));
+    if (m_resizeDownShortcut == next)
+        return;
+    m_resizeDownShortcut = next;
+    store().setValue(QStringLiteral("resizeDownShortcut"), m_resizeDownShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setFontIncreaseShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Plus"));
+    if (m_fontIncreaseShortcut == next)
+        return;
+    m_fontIncreaseShortcut = next;
+    store().setValue(QStringLiteral("fontIncreaseShortcut"), m_fontIncreaseShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setFontDecreaseShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Minus"));
+    if (m_fontDecreaseShortcut == next)
+        return;
+    m_fontDecreaseShortcut = next;
+    store().setValue(QStringLiteral("fontDecreaseShortcut"), m_fontDecreaseShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setFontResetShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+0"));
+    if (m_fontResetShortcut == next)
+        return;
+    m_fontResetShortcut = next;
+    store().setValue(QStringLiteral("fontResetShortcut"), m_fontResetShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setResetPaneShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+R"));
+    if (m_resetPaneShortcut == next)
+        return;
+    m_resetPaneShortcut = next;
+    store().setValue(QStringLiteral("resetPaneShortcut"), m_resetPaneShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setResetAllShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+G"));
+    if (m_resetAllShortcut == next)
+        return;
+    m_resetAllShortcut = next;
+    store().setValue(QStringLiteral("resetAllShortcut"), m_resetAllShortcut);
+    emit settingsChanged();
+}
+
 void Settings::setPaneFocusWrap(bool wrap)
 {
     if (m_paneFocusWrap == wrap)
@@ -512,6 +764,16 @@ bool Settings::shortcutMatches(int key, int modifiers, const QString &shortcut) 
     const QString pressed = shortcutFromKey(key, modifiers);
     if (pressed.isEmpty() || shortcut.isEmpty())
         return false;
+    // "Ctrl+Plus" is delivered as Key_Equal+Shift+Ctrl on US layouts.
+    // Accept Key_Equal (with or without Shift) as Plus when the binding
+    // is Ctrl+Plus; otherwise fall back to exact matching.
+    if (shortcut == QLatin1String("Ctrl+Plus")
+        && key == Qt::Key_Equal
+        && (modifiers & Qt::ControlModifier)) {
+        return QKeySequence(pressed) == QKeySequence("Ctrl+Plus")
+            || QKeySequence(pressed) == QKeySequence("Ctrl+Shift+Plus")
+            || QKeySequence(pressed) == QKeySequence("Ctrl+Shift+Equal");
+    }
     return QKeySequence(pressed) == QKeySequence(shortcut);
 }
 

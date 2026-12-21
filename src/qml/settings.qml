@@ -28,6 +28,39 @@ Rectangle {
     property int settingsRevision: 0
     readonly property int labelWidth: 148
     readonly property var tabNames: ["General", "Terminal", "Appearance", "Drawer", "Shortcuts", "Panes"]
+    readonly property var shortcutGroups: [
+        { heading: "Tabs (alternate)", hint: "Click a button, then press a key or combination. Esc cancels.", items: [
+            { label: "Previous tab (PageUp)", prop: "tabPageUpShortcut" },
+            { label: "Next tab (PageDown)", prop: "tabPageDownShortcut" },
+            { label: "New tab (Shift)", prop: "newTabShiftShortcut" }
+        ]},
+        { heading: "Panes & splits", hint: "Click a button, then press a key or combination. Esc cancels.", items: [
+            { label: "Split vertical", prop: "splitVerticalShortcut" },
+            { label: "Split horizontal", prop: "splitHorizontalShortcut" },
+            { label: "Close pane", prop: "closePaneShortcut" },
+            { label: "Next pane", prop: "nextPaneShortcut" },
+            { label: "Previous pane", prop: "previousPaneShortcut" },
+            { label: "Resize split left", prop: "resizeLeftShortcut" },
+            { label: "Resize split right", prop: "resizeRightShortcut" },
+            { label: "Resize split up", prop: "resizeUpShortcut" },
+            { label: "Resize split down", prop: "resizeDownShortcut" }
+        ]},
+        { heading: "Clipboard", hint: "Click a button, then press a key or combination. Esc cancels.", items: [
+            { label: "Copy selection", prop: "copyShortcut" },
+            { label: "Paste", prop: "pasteShortcut" },
+            { label: "Paste (Insert)", prop: "pasteInsertShortcut" },
+            { label: "Copy (Insert)", prop: "copyInsertShortcut" }
+        ]},
+        { heading: "Font size", hint: "Click a button, then press a key or combination. Esc cancels.", items: [
+            { label: "Increase font size", prop: "fontIncreaseShortcut" },
+            { label: "Decrease font size", prop: "fontDecreaseShortcut" },
+            { label: "Reset font size", prop: "fontResetShortcut" }
+        ]},
+        { heading: "Reset", hint: "Click a button, then press a key or combination. Esc cancels.", items: [
+            { label: "Reset pane", prop: "resetPaneShortcut" },
+            { label: "Reset all panes", prop: "resetAllShortcut" }
+        ]}
+    ]
     readonly property var effectChoices: [
         { key: "none", label: "None" },
         { key: "frosted", label: "Frosted glass" },
@@ -58,6 +91,27 @@ Rectangle {
         if (prop === "tabRightShortcut") return settings.tabRightShortcut;
         if (prop === "newTabShortcut") return settings.newTabShortcut;
         if (prop === "closeTabShortcut") return settings.closeTabShortcut;
+        if (prop === "tabPageUpShortcut") return settings.tabPageUpShortcut;
+        if (prop === "tabPageDownShortcut") return settings.tabPageDownShortcut;
+        if (prop === "copyShortcut") return settings.copyShortcut;
+        if (prop === "pasteShortcut") return settings.pasteShortcut;
+        if (prop === "pasteInsertShortcut") return settings.pasteInsertShortcut;
+        if (prop === "copyInsertShortcut") return settings.copyInsertShortcut;
+        if (prop === "newTabShiftShortcut") return settings.newTabShiftShortcut;
+        if (prop === "closePaneShortcut") return settings.closePaneShortcut;
+        if (prop === "splitVerticalShortcut") return settings.splitVerticalShortcut;
+        if (prop === "splitHorizontalShortcut") return settings.splitHorizontalShortcut;
+        if (prop === "nextPaneShortcut") return settings.nextPaneShortcut;
+        if (prop === "previousPaneShortcut") return settings.previousPaneShortcut;
+        if (prop === "resizeLeftShortcut") return settings.resizeLeftShortcut;
+        if (prop === "resizeRightShortcut") return settings.resizeRightShortcut;
+        if (prop === "resizeUpShortcut") return settings.resizeUpShortcut;
+        if (prop === "resizeDownShortcut") return settings.resizeDownShortcut;
+        if (prop === "fontIncreaseShortcut") return settings.fontIncreaseShortcut;
+        if (prop === "fontDecreaseShortcut") return settings.fontDecreaseShortcut;
+        if (prop === "fontResetShortcut") return settings.fontResetShortcut;
+        if (prop === "resetPaneShortcut") return settings.resetPaneShortcut;
+        if (prop === "resetAllShortcut") return settings.resetAllShortcut;
         return "";
     }
 
@@ -71,6 +125,27 @@ Rectangle {
         else if (prop === "tabRightShortcut") settings.tabRightShortcut = value;
         else if (prop === "newTabShortcut") settings.newTabShortcut = value;
         else if (prop === "closeTabShortcut") settings.closeTabShortcut = value;
+        else if (prop === "tabPageUpShortcut") settings.tabPageUpShortcut = value;
+        else if (prop === "tabPageDownShortcut") settings.tabPageDownShortcut = value;
+        else if (prop === "copyShortcut") settings.copyShortcut = value;
+        else if (prop === "pasteShortcut") settings.pasteShortcut = value;
+        else if (prop === "pasteInsertShortcut") settings.pasteInsertShortcut = value;
+        else if (prop === "copyInsertShortcut") settings.copyInsertShortcut = value;
+        else if (prop === "newTabShiftShortcut") settings.newTabShiftShortcut = value;
+        else if (prop === "closePaneShortcut") settings.closePaneShortcut = value;
+        else if (prop === "splitVerticalShortcut") settings.splitVerticalShortcut = value;
+        else if (prop === "splitHorizontalShortcut") settings.splitHorizontalShortcut = value;
+        else if (prop === "nextPaneShortcut") settings.nextPaneShortcut = value;
+        else if (prop === "previousPaneShortcut") settings.previousPaneShortcut = value;
+        else if (prop === "resizeLeftShortcut") settings.resizeLeftShortcut = value;
+        else if (prop === "resizeRightShortcut") settings.resizeRightShortcut = value;
+        else if (prop === "resizeUpShortcut") settings.resizeUpShortcut = value;
+        else if (prop === "resizeDownShortcut") settings.resizeDownShortcut = value;
+        else if (prop === "fontIncreaseShortcut") settings.fontIncreaseShortcut = value;
+        else if (prop === "fontDecreaseShortcut") settings.fontDecreaseShortcut = value;
+        else if (prop === "fontResetShortcut") settings.fontResetShortcut = value;
+        else if (prop === "resetPaneShortcut") settings.resetPaneShortcut = value;
+        else if (prop === "resetAllShortcut") settings.resetAllShortcut = value;
     }
 
     function beginCapture(prop, button) {
@@ -1428,202 +1503,64 @@ Rectangle {
                         }
                     }
 
-                    Text {
-                        text: "Fixed shortcuts (not configurable):"
-                        color: "#7aa2f7"
-                        font.pixelSize: 11
-                        Layout.fillWidth: true
-                        Layout.leftMargin: page.labelWidth + 10
-                        wrapMode: Text.Wrap
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Text {
-                            text: "Copy / Paste"
-                            color: "#c0caf5"
-                            Layout.preferredWidth: page.labelWidth
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        Text {
-                            text: "Ctrl+Shift+C / Ctrl+Shift+V"
-                            color: "#7aa2f7"
+                    Repeater {
+                        model: page.shortcutGroups
+                        delegate: ColumnLayout {
+                            required property var modelData
+                            property var group: modelData
                             Layout.fillWidth: true
-                            Layout.minimumHeight: 34
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
+                            spacing: 14
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Text {
-                            text: "New tab"
-                            color: "#c0caf5"
-                            Layout.preferredWidth: page.labelWidth
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        Text {
-                            text: "Ctrl+Shift+T"
-                            color: "#7aa2f7"
-                            Layout.fillWidth: true
-                            Layout.minimumHeight: 34
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
+                            Text {
+                                text: group.heading
+                                color: "#7aa2f7"
+                                font.pixelSize: 12
+                                font.bold: true
+                                Layout.fillWidth: true
+                            }
+                            Text {
+                                text: group.hint
+                                color: "#565f89"
+                                font.pixelSize: 11
+                                Layout.fillWidth: true
+                                Layout.leftMargin: page.labelWidth + 10
+                                wrapMode: Text.Wrap
+                            }
+                            Repeater {
+                                model: group.items
+                                delegate: RowLayout {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    spacing: 10
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Text {
-                            text: "Close pane"
-                            color: "#c0caf5"
-                            Layout.preferredWidth: page.labelWidth
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        Text {
-                            text: "Ctrl+Shift+W"
-                            color: "#7aa2f7"
-                            Layout.fillWidth: true
-                            Layout.minimumHeight: 34
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Text {
-                            text: "Split vertical / horizontal"
-                            color: "#c0caf5"
-                            Layout.preferredWidth: page.labelWidth
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        Text {
-                            text: "Ctrl+Shift+E / Ctrl+Shift+O"
-                            color: "#7aa2f7"
-                            Layout.fillWidth: true
-                            Layout.minimumHeight: 34
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Text {
-                            text: "Previous / next tab (PageUp/Down)"
-                            color: "#c0caf5"
-                            Layout.preferredWidth: page.labelWidth
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        Text {
-                            text: "Ctrl+PageUp / Ctrl+PageDown"
-                            color: "#7aa2f7"
-                            Layout.fillWidth: true
-                            Layout.minimumHeight: 34
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Text {
-                            text: "Font size"
-                            color: "#c0caf5"
-                            Layout.preferredWidth: page.labelWidth
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        Text {
-                            text: "Ctrl+Plus / Ctrl+Minus / Ctrl+0"
-                            color: "#7aa2f7"
-                            Layout.fillWidth: true
-                            Layout.minimumHeight: 34
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Text {
-                            text: "Resize split"
-                            color: "#c0caf5"
-                            Layout.preferredWidth: page.labelWidth
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        Text {
-                            text: "Ctrl+Shift+Arrow"
-                            color: "#7aa2f7"
-                            Layout.fillWidth: true
-                            Layout.minimumHeight: 34
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Text {
-                            text: "Reset pane / Reset all"
-                            color: "#c0caf5"
-                            Layout.preferredWidth: page.labelWidth
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        Text {
-                            text: "Ctrl+Shift+R / Ctrl+Shift+G"
-                            color: "#7aa2f7"
-                            Layout.fillWidth: true
-                            Layout.minimumHeight: 34
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Text {
-                            text: "Next / previous pane"
-                            color: "#c0caf5"
-                            Layout.preferredWidth: page.labelWidth
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        Text {
-                            text: "Ctrl+Shift+N / Ctrl+Shift+P"
-                            color: "#7aa2f7"
-                            Layout.fillWidth: true
-                            Layout.minimumHeight: 34
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Text {
-                            text: "Insert paste / copy"
-                            color: "#c0caf5"
-                            Layout.preferredWidth: page.labelWidth
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        Text {
-                            text: "Shift+Insert / Ctrl+Insert"
-                            color: "#7aa2f7"
-                            Layout.fillWidth: true
-                            Layout.minimumHeight: 34
-                            verticalAlignment: Text.AlignVCenter
+                                    Text {
+                                        text: modelData.label
+                                        color: "#c0caf5"
+                                        Layout.preferredWidth: page.labelWidth
+                                        horizontalAlignment: Text.AlignRight
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                    Button {
+                                        id: captureButton
+                                        Layout.fillWidth: true
+                                        Layout.minimumHeight: 34
+                                        text: {
+                                            if (page.capturingShortcut && page.capturingProperty === modelData.prop)
+                                                return page.captureHint !== "" ? page.captureHint : "Press a shortcut…"
+                                            return page.shortcutValueFor(modelData.prop)
+                                        }
+                                        focus: page.capturingShortcut && page.capturingProperty === modelData.prop
+                                        onClicked: page.beginCapture(modelData.prop, captureButton)
+                                        Keys.onPressed: (event) => page.handleCapture(event, modelData.prop)
+                                        Keys.onReleased: (event) => {
+                                            if (page.capturingShortcut && page.capturingProperty === modelData.prop) {
+                                                page.captureHint = settings.shortcutPreview(event.modifiers)
+                                                event.accepted = true
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

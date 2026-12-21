@@ -206,103 +206,110 @@ Window {
             event.accepted = true;
             return;
         }
-        // Font size (Terminator Ctrl+Plus / Ctrl+Minus / Ctrl+0). Intercept
-        // before the pty sees the key; Ctrl+0 resets to the default size.
-        if ((event.modifiers & Qt.ControlModifier) && !(event.modifiers & Qt.ShiftModifier)) {
-            if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) {
-                settings.fontPixelSize = Math.min(40, settings.fontPixelSize + 1);
-                event.accepted = true;
-                return;
-            }
-            if (event.key === Qt.Key_Minus) {
-                settings.fontPixelSize = Math.max(8, settings.fontPixelSize - 1);
-                event.accepted = true;
-                return;
-            }
-            if (event.key === Qt.Key_0) {
-                settings.fontPixelSize = 14;
-                event.accepted = true;
-                return;
-            }
+        // Font size (configurable, default Ctrl+Plus / Ctrl+Minus / Ctrl+0).
+        // Intercept before the pty sees the key; reset returns to 14.
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.fontIncreaseShortcut)) {
+            settings.fontPixelSize = Math.min(40, settings.fontPixelSize + 1);
+            event.accepted = true;
+            return;
         }
-        // Alternative tab navigation (Terminator Ctrl+PageUp / Ctrl+PageDown).
-        if ((event.modifiers & Qt.ControlModifier) && !(event.modifiers & Qt.ShiftModifier)) {
-            if (event.key === Qt.Key_PageUp) {
-                sessions.moveTab("left");
-                event.accepted = true;
-                return;
-            }
-            if (event.key === Qt.Key_PageDown) {
-                sessions.moveTab("right");
-                event.accepted = true;
-                return;
-            }
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.fontDecreaseShortcut)) {
+            settings.fontPixelSize = Math.max(8, settings.fontPixelSize - 1);
+            event.accepted = true;
+            return;
         }
-        const ctrlShift = (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier);
-        if (ctrlShift && event.key === Qt.Key_C) {
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.fontResetShortcut)) {
+            settings.fontPixelSize = 14;
+            event.accepted = true;
+            return;
+        }
+        // Alternative tab navigation (configurable, default Ctrl+PageUp/Down).
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.tabPageUpShortcut)) {
+            sessions.moveTab("left");
+            event.accepted = true;
+            return;
+        }
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.tabPageDownShortcut)) {
+            sessions.moveTab("right");
+            event.accepted = true;
+            return;
+        }
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.copyShortcut)) {
             term.copySelection();
             event.accepted = true;
             return;
         }
-        if (ctrlShift && event.key === Qt.Key_V) {
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.pasteShortcut)) {
             term.pasteClipboard();
             event.accepted = true;
             return;
         }
-        if (ctrlShift && event.key === Qt.Key_T) {
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.newTabShiftShortcut)) {
             sessions.addSession();
             event.accepted = true;
             return;
         }
-        if (ctrlShift && event.key === Qt.Key_W) {
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.closePaneShortcut)) {
             sessions.closeFocusedPane();
             event.accepted = true;
             return;
         }
-        if (ctrlShift && event.key === Qt.Key_E) {
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.splitVerticalShortcut)) {
             sessions.splitFocused("vertical");
             event.accepted = true;
             return;
         }
-        if (ctrlShift && event.key === Qt.Key_N) {
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.nextPaneShortcut)) {
             sessions.cyclePane("next");
             event.accepted = true;
             return;
         }
-        if (ctrlShift && event.key === Qt.Key_P) {
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.previousPaneShortcut)) {
             sessions.cyclePane("previous");
             event.accepted = true;
             return;
         }
-        if (ctrlShift && event.key === Qt.Key_R) {
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.resetPaneShortcut)) {
             sessions.restartFocusedPane();
             event.accepted = true;
             return;
         }
-        if (ctrlShift && event.key === Qt.Key_G) {
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.resetAllShortcut)) {
             sessions.restartAll();
             event.accepted = true;
             return;
         }
-        if (ctrlShift && (event.key === Qt.Key_Left || event.key === Qt.Key_Right
-                || event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
-            sessions.nudgeFocusedSplit(event.key === Qt.Key_Left ? "left"
-                : event.key === Qt.Key_Right ? "right"
-                : event.key === Qt.Key_Up ? "up" : "down");
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.resizeLeftShortcut)) {
+            sessions.nudgeFocusedSplit("left");
             event.accepted = true;
             return;
         }
-        if (ctrlShift && event.key === Qt.Key_O) {
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.resizeRightShortcut)) {
+            sessions.nudgeFocusedSplit("right");
+            event.accepted = true;
+            return;
+        }
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.resizeUpShortcut)) {
+            sessions.nudgeFocusedSplit("up");
+            event.accepted = true;
+            return;
+        }
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.resizeDownShortcut)) {
+            sessions.nudgeFocusedSplit("down");
+            event.accepted = true;
+            return;
+        }
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.splitHorizontalShortcut)) {
             sessions.splitFocused("horizontal");
             event.accepted = true;
             return;
         }
-        if ((event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_Insert) {
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.pasteInsertShortcut)) {
             term.pasteClipboard();
             event.accepted = true;
             return;
         }
-        if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Insert) {
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.copyInsertShortcut)) {
             term.copySelection();
             event.accepted = true;
             return;

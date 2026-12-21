@@ -34,6 +34,27 @@ class Settings : public QObject {
     Q_PROPERTY(QString tabRightShortcut READ tabRightShortcut WRITE setTabRightShortcut NOTIFY settingsChanged)
     Q_PROPERTY(QString newTabShortcut READ newTabShortcut WRITE setNewTabShortcut NOTIFY settingsChanged)
     Q_PROPERTY(QString closeTabShortcut READ closeTabShortcut WRITE setCloseTabShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString tabPageUpShortcut READ tabPageUpShortcut WRITE setTabPageUpShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString tabPageDownShortcut READ tabPageDownShortcut WRITE setTabPageDownShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString copyShortcut READ copyShortcut WRITE setCopyShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString pasteShortcut READ pasteShortcut WRITE setPasteShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString pasteInsertShortcut READ pasteInsertShortcut WRITE setPasteInsertShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString copyInsertShortcut READ copyInsertShortcut WRITE setCopyInsertShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString newTabShiftShortcut READ newTabShiftShortcut WRITE setNewTabShiftShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString closePaneShortcut READ closePaneShortcut WRITE setClosePaneShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString splitVerticalShortcut READ splitVerticalShortcut WRITE setSplitVerticalShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString splitHorizontalShortcut READ splitHorizontalShortcut WRITE setSplitHorizontalShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString nextPaneShortcut READ nextPaneShortcut WRITE setNextPaneShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString previousPaneShortcut READ previousPaneShortcut WRITE setPreviousPaneShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString resizeLeftShortcut READ resizeLeftShortcut WRITE setResizeLeftShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString resizeRightShortcut READ resizeRightShortcut WRITE setResizeRightShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString resizeUpShortcut READ resizeUpShortcut WRITE setResizeUpShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString resizeDownShortcut READ resizeDownShortcut WRITE setResizeDownShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString fontIncreaseShortcut READ fontIncreaseShortcut WRITE setFontIncreaseShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString fontDecreaseShortcut READ fontDecreaseShortcut WRITE setFontDecreaseShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString fontResetShortcut READ fontResetShortcut WRITE setFontResetShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString resetPaneShortcut READ resetPaneShortcut WRITE setResetPaneShortcut NOTIFY settingsChanged)
+    Q_PROPERTY(QString resetAllShortcut READ resetAllShortcut WRITE setResetAllShortcut NOTIFY settingsChanged)
     Q_PROPERTY(bool paneFocusWrap READ paneFocusWrap WRITE setPaneFocusWrap NOTIFY settingsChanged)
     Q_PROPERTY(bool dividerDoubleClickEnabled READ dividerDoubleClickEnabled WRITE setDividerDoubleClickEnabled NOTIFY settingsChanged)
     Q_PROPERTY(bool logging READ logging WRITE setLogging NOTIFY settingsChanged)
@@ -66,6 +87,27 @@ public:
     QString tabRightShortcut() const;
     QString newTabShortcut() const;
     QString closeTabShortcut() const;
+    QString tabPageUpShortcut() const;
+    QString tabPageDownShortcut() const;
+    QString copyShortcut() const;
+    QString pasteShortcut() const;
+    QString pasteInsertShortcut() const;
+    QString copyInsertShortcut() const;
+    QString newTabShiftShortcut() const;
+    QString closePaneShortcut() const;
+    QString splitVerticalShortcut() const;
+    QString splitHorizontalShortcut() const;
+    QString nextPaneShortcut() const;
+    QString previousPaneShortcut() const;
+    QString resizeLeftShortcut() const;
+    QString resizeRightShortcut() const;
+    QString resizeUpShortcut() const;
+    QString resizeDownShortcut() const;
+    QString fontIncreaseShortcut() const;
+    QString fontDecreaseShortcut() const;
+    QString fontResetShortcut() const;
+    QString resetPaneShortcut() const;
+    QString resetAllShortcut() const;
     bool paneFocusWrap() const;
     bool dividerDoubleClickEnabled() const;
     bool logging() const;
@@ -95,6 +137,27 @@ public:
     void setTabRightShortcut(const QString &shortcut);
     void setNewTabShortcut(const QString &shortcut);
     void setCloseTabShortcut(const QString &shortcut);
+    void setTabPageUpShortcut(const QString &shortcut);
+    void setTabPageDownShortcut(const QString &shortcut);
+    void setCopyShortcut(const QString &shortcut);
+    void setPasteShortcut(const QString &shortcut);
+    void setPasteInsertShortcut(const QString &shortcut);
+    void setCopyInsertShortcut(const QString &shortcut);
+    void setNewTabShiftShortcut(const QString &shortcut);
+    void setClosePaneShortcut(const QString &shortcut);
+    void setSplitVerticalShortcut(const QString &shortcut);
+    void setSplitHorizontalShortcut(const QString &shortcut);
+    void setNextPaneShortcut(const QString &shortcut);
+    void setPreviousPaneShortcut(const QString &shortcut);
+    void setResizeLeftShortcut(const QString &shortcut);
+    void setResizeRightShortcut(const QString &shortcut);
+    void setResizeUpShortcut(const QString &shortcut);
+    void setResizeDownShortcut(const QString &shortcut);
+    void setFontIncreaseShortcut(const QString &shortcut);
+    void setFontDecreaseShortcut(const QString &shortcut);
+    void setFontResetShortcut(const QString &shortcut);
+    void setResetPaneShortcut(const QString &shortcut);
+    void setResetAllShortcut(const QString &shortcut);
     void setPaneFocusWrap(bool wrap);
     void setDividerDoubleClickEnabled(bool enabled);
     void setLogging(bool enabled);
@@ -140,6 +203,27 @@ private:
     QString m_tabRightShortcut = QStringLiteral("Shift+Right");
     QString m_newTabShortcut = QStringLiteral("Ctrl+T");
     QString m_closeTabShortcut = QStringLiteral("Ctrl+W");
+    QString m_tabPageUpShortcut = QStringLiteral("Ctrl+PageUp");
+    QString m_tabPageDownShortcut = QStringLiteral("Ctrl+PageDown");
+    QString m_copyShortcut = QStringLiteral("Ctrl+Shift+C");
+    QString m_pasteShortcut = QStringLiteral("Ctrl+Shift+V");
+    QString m_pasteInsertShortcut = QStringLiteral("Shift+Insert");
+    QString m_copyInsertShortcut = QStringLiteral("Ctrl+Insert");
+    QString m_newTabShiftShortcut = QStringLiteral("Ctrl+Shift+T");
+    QString m_closePaneShortcut = QStringLiteral("Ctrl+Shift+W");
+    QString m_splitVerticalShortcut = QStringLiteral("Ctrl+Shift+E");
+    QString m_splitHorizontalShortcut = QStringLiteral("Ctrl+Shift+O");
+    QString m_nextPaneShortcut = QStringLiteral("Ctrl+Shift+N");
+    QString m_previousPaneShortcut = QStringLiteral("Ctrl+Shift+P");
+    QString m_resizeLeftShortcut = QStringLiteral("Ctrl+Shift+Left");
+    QString m_resizeRightShortcut = QStringLiteral("Ctrl+Shift+Right");
+    QString m_resizeUpShortcut = QStringLiteral("Ctrl+Shift+Up");
+    QString m_resizeDownShortcut = QStringLiteral("Ctrl+Shift+Down");
+    QString m_fontIncreaseShortcut = QStringLiteral("Ctrl+Plus");
+    QString m_fontDecreaseShortcut = QStringLiteral("Ctrl+Minus");
+    QString m_fontResetShortcut = QStringLiteral("Ctrl+0");
+    QString m_resetPaneShortcut = QStringLiteral("Ctrl+Shift+R");
+    QString m_resetAllShortcut = QStringLiteral("Ctrl+Shift+G");
     bool m_paneFocusWrap = false;
     bool m_dividerDoubleClickEnabled = true;
     bool m_logging = false;
