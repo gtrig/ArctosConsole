@@ -274,6 +274,16 @@ Window {
             event.accepted = true;
             return;
         }
+        if (ctrlShift && event.key === Qt.Key_R) {
+            sessions.restartFocusedPane();
+            event.accepted = true;
+            return;
+        }
+        if (ctrlShift && event.key === Qt.Key_G) {
+            sessions.restartAll();
+            event.accepted = true;
+            return;
+        }
         if (ctrlShift && event.key === Qt.Key_O) {
             sessions.splitFocused("horizontal");
             event.accepted = true;

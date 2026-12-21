@@ -271,6 +271,20 @@ void SessionManager::renameSession(int index, const QString &title)
     emit titleChanged();
 }
 
+void SessionManager::restartFocusedPane()
+{
+    Tab *tab = currentTab();
+    if (!tab || !tab->root)
+        return;
+    Node *leaf = findNode(tab->root, tab->focusedId);
+    if (!leaf || leaf->split || !leaf->bridge)
+        return;
+    leaf->bridge->restart();
+    emit sessionsChanged();
+    emit currentChanged();
+    emit titleChanged();
+}
+
 void SessionManager::restartAll()
 {
     for (const Tab &tab : m_tabs) {

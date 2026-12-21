@@ -34,6 +34,9 @@ public:
     Q_INVOKABLE void closeSession(int index);
     Q_INVOKABLE void renameSession(int index, const QString &title);
     Q_INVOKABLE void restartAll();
+    // Restart only the focused leaf of the current tab (resets its screen
+    // and history and starts a fresh shell).
+    Q_INVOKABLE void restartFocusedPane();
     Q_INVOKABLE VTermBridge *bridgeAt(int index) const;
     Q_INVOKABLE void focusPane(int paneId);
     Q_INVOKABLE void splitFocused(const QString &orientation);
