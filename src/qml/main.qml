@@ -225,6 +225,19 @@ Window {
                 return;
             }
         }
+        // Alternative tab navigation (Terminator Ctrl+PageUp / Ctrl+PageDown).
+        if ((event.modifiers & Qt.ControlModifier) && !(event.modifiers & Qt.ShiftModifier)) {
+            if (event.key === Qt.Key_PageUp) {
+                sessions.moveTab("left");
+                event.accepted = true;
+                return;
+            }
+            if (event.key === Qt.Key_PageDown) {
+                sessions.moveTab("right");
+                event.accepted = true;
+                return;
+            }
+        }
         const ctrlShift = (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier);
         if (ctrlShift && event.key === Qt.Key_C) {
             term.copySelection();

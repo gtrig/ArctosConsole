@@ -1517,6 +1517,25 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: 10
                         Text {
+                            text: "Previous / next tab (PageUp/Down)"
+                            color: "#c0caf5"
+                            Layout.preferredWidth: page.labelWidth
+                            horizontalAlignment: Text.AlignRight
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        Text {
+                            text: "Ctrl+PageUp / Ctrl+PageDown"
+                            color: "#7aa2f7"
+                            Layout.fillWidth: true
+                            Layout.minimumHeight: 34
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        Text {
                             text: "Font size"
                             color: "#c0caf5"
                             Layout.preferredWidth: page.labelWidth
