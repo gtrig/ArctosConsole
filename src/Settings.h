@@ -203,8 +203,8 @@ private:
     QString m_tabRightShortcut = QStringLiteral("Shift+Right");
     QString m_newTabShortcut = QStringLiteral("Ctrl+T");
     QString m_closeTabShortcut = QStringLiteral("Ctrl+W");
-    QString m_tabPageUpShortcut = QStringLiteral("Ctrl+PageUp");
-    QString m_tabPageDownShortcut = QStringLiteral("Ctrl+PageDown");
+    QString m_tabPageUpShortcut = QStringLiteral("Ctrl+PgUp");
+    QString m_tabPageDownShortcut = QStringLiteral("Ctrl+PgDn");
     QString m_copyShortcut = QStringLiteral("Ctrl+Shift+C");
     QString m_pasteShortcut = QStringLiteral("Ctrl+Shift+V");
     QString m_pasteInsertShortcut = QStringLiteral("Shift+Insert");
@@ -219,8 +219,8 @@ private:
     QString m_resizeRightShortcut = QStringLiteral("Ctrl+Shift+Right");
     QString m_resizeUpShortcut = QStringLiteral("Ctrl+Shift+Up");
     QString m_resizeDownShortcut = QStringLiteral("Ctrl+Shift+Down");
-    QString m_fontIncreaseShortcut = QStringLiteral("Ctrl+Plus");
-    QString m_fontDecreaseShortcut = QStringLiteral("Ctrl+Minus");
+    QString m_fontIncreaseShortcut = QStringLiteral("Ctrl+++");
+    QString m_fontDecreaseShortcut = QStringLiteral("Ctrl+-");
     QString m_fontResetShortcut = QStringLiteral("Ctrl+0");
     QString m_resetPaneShortcut = QStringLiteral("Ctrl+Shift+R");
     QString m_resetAllShortcut = QStringLiteral("Ctrl+Shift+G");

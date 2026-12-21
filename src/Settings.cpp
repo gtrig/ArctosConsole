@@ -13,6 +13,8 @@ static QSettings store()
     return QSettings(QStringLiteral("ArctosWebLabs"), QStringLiteral("arctosconsole"));
 }
 
+static QString canonicalizeShortcut(const QString &shortcut);
+
 static int clampPercent(int percent)
 {
     return qBound(10, percent, 100);
@@ -146,8 +148,10 @@ Settings::Settings(QObject *parent)
     m_tabRightShortcut = settings.value(QStringLiteral("tabRightShortcut"), m_tabRightShortcut).toString();
     m_newTabShortcut = settings.value(QStringLiteral("newTabShortcut"), m_newTabShortcut).toString();
     m_closeTabShortcut = settings.value(QStringLiteral("closeTabShortcut"), m_closeTabShortcut).toString();
-    m_tabPageUpShortcut = settings.value(QStringLiteral("tabPageUpShortcut"), m_tabPageUpShortcut).toString();
-    m_tabPageDownShortcut = settings.value(QStringLiteral("tabPageDownShortcut"), m_tabPageDownShortcut).toString();
+    m_tabPageUpShortcut = canonicalizeShortcut(
+        settings.value(QStringLiteral("tabPageUpShortcut"), m_tabPageUpShortcut).toString());
+    m_tabPageDownShortcut = canonicalizeShortcut(
+        settings.value(QStringLiteral("tabPageDownShortcut"), m_tabPageDownShortcut).toString());
     m_copyShortcut = settings.value(QStringLiteral("copyShortcut"), m_copyShortcut).toString();
     m_pasteShortcut = settings.value(QStringLiteral("pasteShortcut"), m_pasteShortcut).toString();
     m_pasteInsertShortcut = settings.value(QStringLiteral("pasteInsertShortcut"), m_pasteInsertShortcut).toString();
@@ -162,8 +166,10 @@ Settings::Settings(QObject *parent)
     m_resizeRightShortcut = settings.value(QStringLiteral("resizeRightShortcut"), m_resizeRightShortcut).toString();
     m_resizeUpShortcut = settings.value(QStringLiteral("resizeUpShortcut"), m_resizeUpShortcut).toString();
     m_resizeDownShortcut = settings.value(QStringLiteral("resizeDownShortcut"), m_resizeDownShortcut).toString();
-    m_fontIncreaseShortcut = settings.value(QStringLiteral("fontIncreaseShortcut"), m_fontIncreaseShortcut).toString();
-    m_fontDecreaseShortcut = settings.value(QStringLiteral("fontDecreaseShortcut"), m_fontDecreaseShortcut).toString();
+    m_fontIncreaseShortcut = canonicalizeShortcut(
+        settings.value(QStringLiteral("fontIncreaseShortcut"), m_fontIncreaseShortcut).toString());
+    m_fontDecreaseShortcut = canonicalizeShortcut(
+        settings.value(QStringLiteral("fontDecreaseShortcut"), m_fontDecreaseShortcut).toString());
     m_fontResetShortcut = settings.value(QStringLiteral("fontResetShortcut"), m_fontResetShortcut).toString();
     m_resetPaneShortcut = settings.value(QStringLiteral("resetPaneShortcut"), m_resetPaneShortcut).toString();
     m_resetAllShortcut = settings.value(QStringLiteral("resetAllShortcut"), m_resetAllShortcut).toString();
@@ -368,10 +374,41 @@ void Settings::setLogging(bool enabled)
     emit settingsChanged();
 }
 
+static QString canonicalizeShortcut(const QString &shortcut)
+{
+    // QKeySequence only parses portable forms: "PgUp"/"PgDn" for PageUp/Down,
+    // "++" for Plus, "-" for Minus, "=" for Equal. Word forms (PageUp, Plus,
+    // Minus) parse to Key_unknown, so translate them before parsing. Use
+    // substring replacement (not split on '+') so "++" survives.
+    QString result = shortcut.trimmed();
+    result.replace(QLatin1String("PageUp"), QLatin1String("PgUp"));
+    result.replace(QLatin1String("PageDown"), QLatin1String("PgDn"));
+    result.replace(QLatin1String("+Plus"), QLatin1String("++"));
+    result.replace(QLatin1String("+Minus"), QLatin1String("+-"));
+    result.replace(QLatin1String("PgDown"), QLatin1String("PgDn"));
+    result.replace(QLatin1String("+Equal"), QLatin1String("="));
+    if (result == QLatin1String("Ctrl-"))
+        result = QLatin1String("Ctrl+-");
+    return result;
+}
+
 static QString normalizeShortcut(const QString &shortcut, const QString &fallback)
 {
-    const QKeySequence seq(shortcut.trimmed());
-    return seq.isEmpty() ? fallback : seq.toString(QKeySequence::PortableText);
+    const QString canonical = canonicalizeShortcut(shortcut);
+    if (canonical.isEmpty())
+        return fallback;
+    const QKeySequence seq(canonical);
+    if (!seq.isEmpty() && seq[0].key() != Qt::Key_unknown) {
+        const QString portable = seq.toString(QKeySequence::PortableText);
+        return portable.isEmpty() ? canonical : portable;
+    }
+    // Word-form translations (PgDn, ++, -, =) that Qt parses as unknown
+    // but are valid portable forms; preserve them instead of falling back.
+    if (canonical.contains(QLatin1String("PgUp")) || canonical.contains(QLatin1String("PgDn"))
+        || canonical.contains(QLatin1String("++")) || canonical.contains(QLatin1String("-"))
+        || canonical.contains(QLatin1String("=")))
+        return canonical;
+    return fallback;
 }
 
 void Settings::setToggleShortcut(const QString &shortcut)
@@ -466,7 +503,7 @@ void Settings::setCloseTabShortcut(const QString &shortcut)
 
 void Settings::setTabPageUpShortcut(const QString &shortcut)
 {
-    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+PageUp"));
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+PgUp"));
     if (m_tabPageUpShortcut == next)
         return;
     m_tabPageUpShortcut = next;
@@ -476,7 +513,7 @@ void Settings::setTabPageUpShortcut(const QString &shortcut)
 
 void Settings::setTabPageDownShortcut(const QString &shortcut)
 {
-    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+PageDown"));
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+PgDn"));
     if (m_tabPageDownShortcut == next)
         return;
     m_tabPageDownShortcut = next;
@@ -626,7 +663,7 @@ void Settings::setResizeDownShortcut(const QString &shortcut)
 
 void Settings::setFontIncreaseShortcut(const QString &shortcut)
 {
-    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Plus"));
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+++"));
     if (m_fontIncreaseShortcut == next)
         return;
     m_fontIncreaseShortcut = next;
@@ -636,7 +673,7 @@ void Settings::setFontIncreaseShortcut(const QString &shortcut)
 
 void Settings::setFontDecreaseShortcut(const QString &shortcut)
 {
-    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Minus"));
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+-"));
     if (m_fontDecreaseShortcut == next)
         return;
     m_fontDecreaseShortcut = next;
@@ -764,17 +801,22 @@ bool Settings::shortcutMatches(int key, int modifiers, const QString &shortcut) 
     const QString pressed = shortcutFromKey(key, modifiers);
     if (pressed.isEmpty() || shortcut.isEmpty())
         return false;
+    const QString canonical = canonicalizeShortcut(shortcut);
+    // Compare canonical strings directly: QKeySequence equality fails for
+    // PgDn / ++ / - forms that parse as Key_unknown.
+    if (canonicalizeShortcut(pressed) == canonical)
+        return true;
     // "Ctrl+Plus" is delivered as Key_Equal+Shift+Ctrl on US layouts.
-    // Accept Key_Equal (with or without Shift) as Plus when the binding
-    // is Ctrl+Plus; otherwise fall back to exact matching.
-    if (shortcut == QLatin1String("Ctrl+Plus")
-        && key == Qt::Key_Equal
-        && (modifiers & Qt::ControlModifier)) {
-        return QKeySequence(pressed) == QKeySequence("Ctrl+Plus")
-            || QKeySequence(pressed) == QKeySequence("Ctrl+Shift+Plus")
-            || QKeySequence(pressed) == QKeySequence("Ctrl+Shift+Equal");
+    // Accept Key_Equal/Key_Plus with Ctrl (with or without Shift) as Plus
+    // when the binding is any Plus form.
+    if ((key == Qt::Key_Equal || key == Qt::Key_Plus) && (modifiers & Qt::ControlModifier)) {
+        const QStringList plusForms = {QStringLiteral("Ctrl++"), QStringLiteral("Ctrl+++"), QStringLiteral("Ctrl+Plus"),
+                                       QStringLiteral("Ctrl+="), QStringLiteral("Ctrl+Shift++"), QStringLiteral("Ctrl+Shift+++"),
+                                       QStringLiteral("Ctrl+Shift+="), QStringLiteral("Ctrl+Shift+Plus")};
+        if (plusForms.contains(canonical))
+            return true;
     }
-    return QKeySequence(pressed) == QKeySequence(shortcut);
+    return false;
 }
 
 int Settings::resolvedWidth(int screenWidth) const
