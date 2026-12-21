@@ -29,6 +29,8 @@ qt_add_executable(arctosconsole
     src/Settings.cpp
     src/VTermBridge.cpp
     src/TerminalView.cpp
+    src/GlassPlate.cpp
+    src/GlassPlate.h
 )
 
 set_source_files_properties(src/qml/main.qml PROPERTIES QT_RESOURCE_ALIAS "qml/main.qml")

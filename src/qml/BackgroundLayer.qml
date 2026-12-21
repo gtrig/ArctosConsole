@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import ArctosConsole 1.0
 
 Item {
     id: root
@@ -17,12 +18,12 @@ Item {
         return imagePath.startsWith("file:") ? imagePath : "file://" + imagePath;
     }
     readonly property bool imageMode: mode === "image" && imageSource !== ""
-    readonly property bool useBlur: effect === "clear"
+    readonly property bool useClear: effect === "clear"
     readonly property bool useFrosted: effect === "frosted"
     readonly property bool useWarp: effect === "ripple" || effect === "scanlines"
     readonly property bool useRefraction: effect === "refraction"
     readonly property bool useSplit: effect === "chromatic"
-    readonly property bool capture: useBlur || useSplit
+    readonly property bool capture: useSplit
 
     opacity: backgroundOpacity / 100
     clip: true
@@ -35,15 +36,6 @@ Item {
         if (refractionCanvas.visible)
             refractionCanvas.requestPaint();
     }
-    function requestCloudsPaint() {
-        if (cloudsCanvas.visible)
-            cloudsCanvas.requestPaint();
-    }
-    function requestFrostedPaint() {
-        if (frostedCanvas.visible)
-            frostedCanvas.requestPaint();
-    }
-
     function cssColor(color) {
         return "rgba(" + Math.round(color.r * 255) + "," + Math.round(color.g * 255) + ","
             + Math.round(color.b * 255) + "," + color.a + ")";
@@ -67,7 +59,7 @@ Item {
     Item {
         id: plate
         anchors.fill: parent
-        visible: !root.capture && !root.useWarp && !root.useRefraction && !root.useFrosted
+        visible: !root.capture && !root.useWarp && !root.useRefraction && !root.useFrosted && !root.useClear
 
         Rectangle {
             anchors.fill: parent
@@ -90,51 +82,6 @@ Item {
         onStatusChanged: {
             root.requestWarpPaint();
             root.requestRefractionPaint();
-            root.requestFrostedPaint();
-        }
-    }
-
-    // Soft light clouds for clear only (frosted gets its own diffusion
-    // canvas): every blob is a radial gradient fading to zero alpha,
-    // so there are no edges anywhere — pure luminance haze.
-    Canvas {
-        id: cloudsCanvas
-        anchors.fill: parent
-        visible: root.effect === "clear"
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.clearRect(0, 0, width, height);
-            const peak = 0.06 + root.amount * 0.14;
-            const blobs = [
-                { cx: 0.18, cy: 0.12, rx: 0.30, ry: 0.20 },
-                { cx: 0.62, cy: 0.05, rx: 0.34, ry: 0.16 },
-                { cx: 0.90, cy: 0.30, rx: 0.24, ry: 0.26 },
-                { cx: 0.30, cy: 0.55, rx: 0.32, ry: 0.24 },
-                { cx: 0.78, cy: 0.72, rx: 0.28, ry: 0.30 },
-                { cx: 0.12, cy: 0.85, rx: 0.26, ry: 0.18 },
-            ];
-            for (const b of blobs) {
-                ctx.save();
-                ctx.translate(b.cx * width, b.cy * height);
-                ctx.scale(b.rx * width, b.ry * height);
-                const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-                g.addColorStop(0, "rgba(255,255,255," + peak + ")");
-                g.addColorStop(0.6, "rgba(255,255,255," + (peak * 0.5) + ")");
-                g.addColorStop(1, "rgba(255,255,255,0)");
-                ctx.fillStyle = g;
-                ctx.beginPath();
-                ctx.arc(0, 0, 1, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-            }
-        }
-        onWidthChanged: requestCloudsPaint()
-        onHeightChanged: requestCloudsPaint()
-        onVisibleChanged: if (visible) requestCloudsPaint()
-        Connections {
-            target: root
-            function onEffectChanged() { root.requestCloudsPaint(); }
-            function onAmountChanged() { root.requestCloudsPaint(); }
         }
     }
 
@@ -339,19 +286,6 @@ Item {
         opacity: 0
     }
 
-    // Clear only: soft blur of the base plate, then the haze on top.
-    // Frosted gets a dedicated frostedCanvas below (true diffusion, not blur).
-    MultiEffect {
-        anchors.fill: parent
-        source: plateGrab
-        visible: root.useBlur
-        blurEnabled: true
-        blurMax: 48
-        blur: 0.10 + root.amount * 0.30
-        saturation: 1
-        brightness: 0.02 * root.amount
-    }
-
     MultiEffect {
         anchors.fill: parent
         source: plateGrab
@@ -376,173 +310,24 @@ Item {
         visible: root.useSplit
     }
 
-    // Frosted glass: sinusoidal tile distortion + diffusion.
-    // Following the web-recommended approach: a geometrically warped
-    // image, then a semi-transparent white veil and a fine grain
-    // texture (backdrop-filter: blur() + white overlay + noise).
-    // The warp is a low-frequency sinusoidal field sampled in 12px
-    // tiles (smooth, no tile seams); diffusion comes from the
-    // white veil + grain overlay, not per-pixel sampling.
-    Canvas {
-        id: frostedCanvas
+    GlassPlate {
         anchors.fill: parent
         visible: root.useFrosted
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.clearRect(0, 0, width, height);
-            ctx.imageSmoothingEnabled = true;
-
-            function pseudo(x, y) {
-                const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-                return v - Math.floor(v);
-            }
-            function edgeBand(x, y, w, h, x0, y0, x1, y1, rgb, peak) {
-                const g = ctx.createLinearGradient(x0, y0, x1, y1);
-                g.addColorStop(0, "rgba(" + rgb + "," + peak + ")");
-                g.addColorStop(0.55, "rgba(" + rgb + "," + (peak * 0.5) + ")");
-                g.addColorStop(1, "rgba(" + rgb + ",0)");
-                ctx.fillStyle = g;
-                ctx.fillRect(x, y, w, h);
-            }
-            function frostBlob(cx, cy, rx, ry, peak) {
-                ctx.save();
-                ctx.translate(cx, cy);
-                ctx.scale(rx, ry);
-                const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-                g.addColorStop(0, "rgba(255,255,255," + peak + ")");
-                g.addColorStop(0.6, "rgba(255,255,255," + (peak * 0.5) + ")");
-                g.addColorStop(1, "rgba(255,255,255,0)");
-                ctx.fillStyle = g;
-                ctx.beginPath();
-                ctx.arc(0, 0, 1, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-            }
-
-            ctx.fillStyle = root.cssColor(root.fillColor);
-            ctx.fillRect(0, 0, width, height);
-
-            if (root.imageMode && warpImage.status === Image.Ready && warpImage.implicitWidth > 0) {
-                const tile = 12;
-                const amp = 5 + root.amount * 8; // 5..13px
-                const high = root.amount * 4;
-                const scale = Math.max(width / warpImage.implicitWidth, height / warpImage.implicitHeight);
-                const dw = warpImage.implicitWidth * scale;
-                const dh = warpImage.implicitHeight * scale;
-                const ox = (width - dw) / 2;
-                const oy = (height - dh) / 2;
-                const srcRatioX = warpImage.implicitWidth / dw;
-                const srcRatioY = warpImage.implicitHeight / dh;
-                for (let y = 0; y < height; y += tile) {
-                    const h = Math.min(tile, height - y);
-                    for (let x = 0; x < width; x += tile) {
-                        const w = Math.min(tile, width - x);
-                        const cx = x + w / 2;
-                        const cy = y + h / 2;
-                        const dx = amp * Math.sin(cx * 0.007 + cy * 0.005 + 0.4)
-                            + high * Math.sin(cx * 0.03 + cy * 0.02);
-                        const dy = amp * Math.cos(cx * 0.006 + cy * 0.009 + 1.1)
-                            + high * Math.cos(cx * 0.04 + cy * 0.03);
-                        const srcX = (cx + dx - ox) * srcRatioX;
-                        const srcY = (cy + dy - oy) * srcRatioY;
-                        const srcW = w * srcRatioX;
-                        const srcH = h * srcRatioY;
-                        const clampedX = Math.max(0, Math.min(srcX, Math.max(0, warpImage.implicitWidth - srcW)));
-                        const clampedY = Math.max(0, Math.min(srcY, Math.max(0, warpImage.implicitHeight - srcH)));
-                        ctx.drawImage(warpImage, clampedX, clampedY, srcW, srcH, x, y, w, h);
-                    }
-                }
-            }
-
-            // Milky frost veil: uniform white diffusion over warped image.
-            ctx.fillStyle = "rgba(255,255,255," + (0.45 + root.amount * 0.3) + ")";
-            ctx.fillRect(0, 0, width, height);
-            // Brightening overlay: frosted glass is bright, not dark.
-            ctx.fillStyle = "rgba(255,255,255," + (0.12 + root.amount * 0.12) + ")";
-            ctx.fillRect(0, 0, width, height);
-
-            // Fine frost grain: dense 1px white/black speckles.
-            const density = 0.15 + root.amount * 0.15;
-            const grainAlpha = 0.1 + root.amount * 0.12;
-            for (let y = 0; y < height; y += 2) {
-                for (let x = 0; x < width; x += 2) {
-                    if (pseudo(x * 17, y * 19) > density)
-                        continue;
-                    ctx.fillStyle = pseudo(x * 13, y * 17) < 0.5
-                        ? "rgba(255,255,255," + grainAlpha + ")"
-                        : "rgba(0,0,0," + grainAlpha + ")";
-                    ctx.fillRect(x, y, 1, 1);
-                }
-            }
-
-            // Soft frost blobs: milky haze patches.
-            const hazePeak = 0.06 + root.amount * 0.1;
-            frostBlob(width * 0.18, height * 0.12, width * 0.30, height * 0.20, hazePeak);
-            frostBlob(width * 0.62, height * 0.08, width * 0.34, height * 0.16, hazePeak);
-            frostBlob(width * 0.90, height * 0.30, width * 0.24, height * 0.26, hazePeak);
-            frostBlob(width * 0.30, height * 0.55, width * 0.32, height * 0.24, hazePeak);
-            frostBlob(width * 0.78, height * 0.72, width * 0.28, height * 0.30, hazePeak);
-            frostBlob(width * 0.12, height * 0.85, width * 0.26, height * 0.18, hazePeak);
-
-            // Soft diffusion vignette.
-            const radius = Math.sqrt(width * width + height * height) * 0.52;
-            const vg = ctx.createRadialGradient(width / 2, height / 2, radius * 0.18, width / 2, height / 2, radius);
-            vg.addColorStop(0, "rgba(0,0,0,0)");
-            vg.addColorStop(1, "rgba(0,0,0," + (0.04 + root.amount * 0.12) + ")");
-            ctx.fillStyle = vg;
-            ctx.fillRect(0, 0, width, height);
-
-            // Edge frost: bright diffused rim only.
-            const frostBand = 12 + root.amount * 28;
-            edgeBand(0, 0, width, frostBand, 0, 0, 0, frostBand, "255,255,255", 0.12 + root.amount * 0.20);
-            edgeBand(0, height - frostBand, width, frostBand, 0, height, 0, height - frostBand, "255,255,255", 0.12 + root.amount * 0.20);
-            edgeBand(0, 0, frostBand, height, 0, 0, frostBand, 0, "255,255,255", 0.12 + root.amount * 0.20);
-            edgeBand(width - frostBand, 0, frostBand, height, width, 0, width - frostBand, 0, "255,255,255", 0.12 + root.amount * 0.20);
-        }
-        onWidthChanged: root.requestFrostedPaint()
-        onHeightChanged: root.requestFrostedPaint()
-        onVisibleChanged: if (visible) root.requestFrostedPaint()
-        Connections {
-            target: root
-            function onAmountChanged() { root.requestFrostedPaint(); }
-            function onEffectChanged() { root.requestFrostedPaint(); }
-            function onFillColorChanged() { root.requestFrostedPaint(); }
-            function onImageModeChanged() { root.requestFrostedPaint(); }
-        }
+        kind: "frosted"
+        fillColor: root.fillColor
+        imagePath: root.imagePath
+        imageMode: root.imageMode
+        strength: root.amount
     }
 
-    // Uniform veil: the milky body of the frost.
-    Rectangle {
+    GlassPlate {
         anchors.fill: parent
-        visible: false
-        color: Qt.rgba(1, 1, 1, 0.05 + root.amount * 0.10)
-    }
-
-    // Top gloss: soft light falling from the top edge, as on polished glass.
-    // Clear only; frosted gets its own frost rim in frostedCanvas.
-    Rectangle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        height: Math.max(28, parent.height * 0.24)
-        visible: root.effect === "clear"
-        gradient: Gradient {
-            GradientStop {
-                position: 0
-                color: Qt.rgba(1, 1, 1, 0.18 + root.amount * 0.16)
-            }
-            GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
-        }
-    }
-
-    // Edge highlight: thin bright border, like the lit rim of frosted glass.
-    // Clear only; frosted gets its own frost rim in frostedCanvas.
-    Rectangle {
-        anchors.fill: parent
-        visible: root.effect === "clear"
-        color: "transparent"
-        border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.14 + root.amount * 0.22)
+        visible: root.useClear
+        kind: "clear"
+        fillColor: root.fillColor
+        imagePath: root.imagePath
+        imageMode: root.imageMode
+        strength: root.amount
     }
 
     Canvas {

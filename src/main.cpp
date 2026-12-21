@@ -21,6 +21,7 @@
 #include <QProcess>
 
 #include "Controls.h"
+#include "GlassPlate.h"
 #include "GlobalShortcuts.h"
 #include "LayerShellQt.h"
 #include "Log.h"
@@ -121,6 +122,7 @@ int main(int argc, char *argv[])
     qmlRegisterType<VTermBridge>("ArctosConsole", 1, 0, "VTermBridge");
     qmlRegisterType<TerminalView>("ArctosConsole", 1, 0, "TerminalView");
     qmlRegisterType<SessionManager>("ArctosConsole", 1, 0, "SessionManager");
+    qmlRegisterType<GlassPlate>("ArctosConsole", 1, 0, "GlassPlate");
 
     Settings settings;
     if (settings.logging())
