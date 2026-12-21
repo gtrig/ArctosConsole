@@ -435,11 +435,11 @@ Item {
                 const dest = ctx.createImageData(width, height);
                 const destData = dest.data;
 
-                const amp = 6 + root.amount * 10; // 6..16px
-                const high = root.amount * 5; // small high-frequency component
-                const grainDensity = 0.2 + root.amount * 0.2;
-                const grainStrength = 0.15 + root.amount * 0.2;
-                const veil = 0.2 + root.amount * 0.2;
+                const amp = 5 + root.amount * 8; // 5..13px
+                const high = root.amount * 4; // small high-frequency component
+                const grainDensity = 0.15 + root.amount * 0.15;
+                const grainStrength = 0.12 + root.amount * 0.15;
+                const veil = 0.45 + root.amount * 0.3;
 
                 function samplePixel(px, py) {
                     const cx = Math.max(0, Math.min(width - 1, Math.round(px)));
@@ -467,7 +467,7 @@ Item {
                         const gp = pseudo(x * 17, y * 19);
                         if (gp < grainDensity) {
                             const mix = grainStrength * (gp / grainDensity);
-                            if (gp < grainDensity * 0.5) {
+                            if (gp < grainDensity * 0.7) {
                                 r = r + (255 - r) * mix;
                                 g = g + (255 - g) * mix;
                                 b = b + (255 - b) * mix;
@@ -492,18 +492,22 @@ Item {
                 ctx.putImageData(dest, 0, 0);
             }
 
+            // Brightening overlay: frosted glass is bright, not dark.
+            ctx.fillStyle = "rgba(255,255,255," + (0.12 + root.amount * 0.12) + ")";
+            ctx.fillRect(0, 0, width, height);
+
             // Frost texture overlay (both image and fill-only): soft
             // frost blobs + fine 1px speckles, giving the granular
             // surface of frosted glass without destroying the image.
-            const hazePeak = 0.04 + root.amount * 0.08;
+            const hazePeak = 0.06 + root.amount * 0.1;
             frostBlob(width * 0.18, height * 0.12, width * 0.30, height * 0.20, hazePeak);
             frostBlob(width * 0.62, height * 0.08, width * 0.34, height * 0.16, hazePeak);
             frostBlob(width * 0.90, height * 0.30, width * 0.24, height * 0.26, hazePeak);
             frostBlob(width * 0.30, height * 0.55, width * 0.32, height * 0.24, hazePeak);
             frostBlob(width * 0.78, height * 0.72, width * 0.28, height * 0.30, hazePeak);
             frostBlob(width * 0.12, height * 0.85, width * 0.26, height * 0.18, hazePeak);
-            const density = 0.2 + root.amount * 0.2;
-            const grainAlpha = 0.08 + root.amount * 0.12;
+            const density = 0.15 + root.amount * 0.15;
+            const grainAlpha = 0.1 + root.amount * 0.12;
             for (let y = 0; y < height; y += 2) {
                 for (let x = 0; x < width; x += 2) {
                     if (pseudo(x * 17, y * 19) > density)
