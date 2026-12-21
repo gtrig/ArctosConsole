@@ -48,6 +48,10 @@ public:
     Q_INVOKABLE void moveFocus(const QString &direction, bool wrap = false);
     // Move to the previous ("left") or next ("right") tab, wrapping around.
     Q_INVOKABLE void moveTab(const QString &direction);
+    // Cycle through the leaves of the current tab in left-to-right,
+    // top-to-bottom order: "next" moves to the next leaf, "previous" to
+    // the previous one, wrapping around. No-op on a single-leaf tab.
+    Q_INVOKABLE void cyclePane(const QString &direction);
     // Double-click divider behaviour: toggle the split so the pane on the
     // side holding the focused leaf expands to the maximum (0.85 / 0.15),
     // collapsing back to 0.5 when already expanded.
@@ -79,6 +83,7 @@ private:
     Node *findNode(Node *node, int id) const;
     Node *findParent(Node *node, int id) const;
     void collectLeaves(Node *node, QVector<VTermBridge *> *out) const;
+    void collectLeavesNodes(Node *node, QVector<Node *> *out) const;
     QVariantMap nodeMap(Node *node) const;
     QString displayTitle(int index) const;
     QString leafTitle(Node *node) const;

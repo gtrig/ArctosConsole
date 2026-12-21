@@ -78,6 +78,18 @@ SessionManager::Node *SessionManager::findParent(Node *node, int id) const
     return findParent(node->second, id);
 }
 
+void SessionManager::collectLeavesNodes(Node *node, QVector<Node *> *out) const
+{
+    if (!node)
+        return;
+    if (!node->split) {
+        out->append(node);
+        return;
+    }
+    collectLeavesNodes(node->first, out);
+    collectLeavesNodes(node->second, out);
+}
+
 void SessionManager::collectLeaves(Node *node, QVector<VTermBridge *> *out) const
 {
     if (!node)
@@ -449,6 +461,30 @@ bool SessionManager::isDescendant(Node *node, int id) const
     if (node->id == id)
         return true;
     return isDescendant(node->first, id) || isDescendant(node->second, id);
+}
+
+void SessionManager::cyclePane(const QString &direction)
+{
+    Tab *tab = currentTab();
+    if (!tab || !tab->root || !tab->root->split)
+        return;
+    QVector<Node *> leaves;
+    collectLeavesNodes(tab->root, &leaves);
+    if (leaves.size() < 2)
+        return;
+    int index = -1;
+    for (int i = 0; i < leaves.size(); ++i) {
+        if (leaves.at(i)->id == tab->focusedId) {
+            index = i;
+            break;
+        }
+    }
+    if (index < 0)
+        return;
+    int next = direction == QLatin1String("previous")
+        ? (index - 1 + leaves.size()) % leaves.size()
+        : (index + 1) % leaves.size();
+    focusPane(leaves.at(next)->id);
 }
 
 void SessionManager::moveTab(const QString &direction)

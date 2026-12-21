@@ -251,6 +251,16 @@ Window {
             event.accepted = true;
             return;
         }
+        if (ctrlShift && event.key === Qt.Key_N) {
+            sessions.cyclePane("next");
+            event.accepted = true;
+            return;
+        }
+        if (ctrlShift && event.key === Qt.Key_P) {
+            sessions.cyclePane("previous");
+            event.accepted = true;
+            return;
+        }
         if (ctrlShift && event.key === Qt.Key_O) {
             sessions.splitFocused("horizontal");
             event.accepted = true;

@@ -1536,6 +1536,25 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: 10
                         Text {
+                            text: "Next / previous pane"
+                            color: "#c0caf5"
+                            Layout.preferredWidth: page.labelWidth
+                            horizontalAlignment: Text.AlignRight
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        Text {
+                            text: "Ctrl+Shift+N / Ctrl+Shift+P"
+                            color: "#7aa2f7"
+                            Layout.fillWidth: true
+                            Layout.minimumHeight: 34
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        Text {
                             text: "Insert paste / copy"
                             color: "#c0caf5"
                             Layout.preferredWidth: page.labelWidth
