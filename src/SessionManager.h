@@ -43,8 +43,11 @@ public:
     Q_INVOKABLE void setSplitRatio(int splitId, qreal ratio);
     // Move focus to the leaf in the given direction ("left", "right", "up",
     // "down") within the current tab's split tree, geometrically. No-op if
-    // there is no adjacent leaf in that direction.
-    Q_INVOKABLE void moveFocus(const QString &direction);
+    // there is no adjacent leaf in that direction, unless wrap is enabled,
+    // in which case focus wraps to the extreme leaf in that direction.
+    Q_INVOKABLE void moveFocus(const QString &direction, bool wrap = false);
+    // Move to the previous ("left") or next ("right") tab, wrapping around.
+    Q_INVOKABLE void moveTab(const QString &direction);
     // Double-click divider behaviour: toggle the split so the pane on the
     // side holding the focused leaf expands to the maximum (0.85 / 0.15),
     // collapsing back to 0.5 when already expanded.

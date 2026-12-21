@@ -138,6 +138,16 @@ Settings::Settings(QObject *parent)
     m_drawerFixedWidth = clampFixed(settings.value(QStringLiteral("drawerFixedWidth"), m_drawerFixedWidth).toInt());
     m_drawerPercentWidth = clampPercent(settings.value(QStringLiteral("drawerPercentWidth"), m_drawerPercentWidth).toInt());
     m_toggleShortcut = settings.value(QStringLiteral("toggleShortcut"), m_toggleShortcut).toString();
+    m_focusLeftShortcut = settings.value(QStringLiteral("focusLeftShortcut"), m_focusLeftShortcut).toString();
+    m_focusRightShortcut = settings.value(QStringLiteral("focusRightShortcut"), m_focusRightShortcut).toString();
+    m_focusUpShortcut = settings.value(QStringLiteral("focusUpShortcut"), m_focusUpShortcut).toString();
+    m_focusDownShortcut = settings.value(QStringLiteral("focusDownShortcut"), m_focusDownShortcut).toString();
+    m_tabLeftShortcut = settings.value(QStringLiteral("tabLeftShortcut"), m_tabLeftShortcut).toString();
+    m_tabRightShortcut = settings.value(QStringLiteral("tabRightShortcut"), m_tabRightShortcut).toString();
+    m_newTabShortcut = settings.value(QStringLiteral("newTabShortcut"), m_newTabShortcut).toString();
+    m_closeTabShortcut = settings.value(QStringLiteral("closeTabShortcut"), m_closeTabShortcut).toString();
+    m_paneFocusWrap = settings.value(QStringLiteral("paneFocusWrap"), m_paneFocusWrap).toBool();
+    m_dividerDoubleClickEnabled = settings.value(QStringLiteral("dividerDoubleClickEnabled"), m_dividerDoubleClickEnabled).toBool();
     m_logging = settings.value(QStringLiteral("logging"), false).toBool();
     m_foreground = settings.value(QStringLiteral("foreground"), QColor(255, 255, 255)).value<QColor>();
     m_background = settings.value(QStringLiteral("background"), QColor(26, 27, 38)).value<QColor>();
@@ -158,6 +168,16 @@ int Settings::drawerPercentHeight() const { return m_drawerPercentHeight; }
 int Settings::drawerFixedWidth() const { return m_drawerFixedWidth; }
 int Settings::drawerPercentWidth() const { return m_drawerPercentWidth; }
 QString Settings::toggleShortcut() const { return m_toggleShortcut; }
+QString Settings::focusLeftShortcut() const { return m_focusLeftShortcut; }
+QString Settings::focusRightShortcut() const { return m_focusRightShortcut; }
+QString Settings::focusUpShortcut() const { return m_focusUpShortcut; }
+QString Settings::focusDownShortcut() const { return m_focusDownShortcut; }
+QString Settings::tabLeftShortcut() const { return m_tabLeftShortcut; }
+QString Settings::tabRightShortcut() const { return m_tabRightShortcut; }
+QString Settings::newTabShortcut() const { return m_newTabShortcut; }
+QString Settings::closeTabShortcut() const { return m_closeTabShortcut; }
+bool Settings::paneFocusWrap() const { return m_paneFocusWrap; }
+bool Settings::dividerDoubleClickEnabled() const { return m_dividerDoubleClickEnabled; }
 bool Settings::logging() const { return m_logging; }
 QColor Settings::foreground() const { return m_foreground; }
 QColor Settings::background() const { return m_background; }
@@ -306,14 +326,117 @@ void Settings::setLogging(bool enabled)
     emit settingsChanged();
 }
 
-void Settings::setToggleShortcut(const QString &shortcut)
+static QString normalizeShortcut(const QString &shortcut, const QString &fallback)
 {
     const QKeySequence seq(shortcut.trimmed());
-    const QString next = seq.isEmpty() ? QStringLiteral("F12") : seq.toString(QKeySequence::PortableText);
+    return seq.isEmpty() ? fallback : seq.toString(QKeySequence::PortableText);
+}
+
+void Settings::setToggleShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("F12"));
     if (m_toggleShortcut == next)
         return;
     m_toggleShortcut = next;
     store().setValue(QStringLiteral("toggleShortcut"), m_toggleShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setFocusLeftShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Alt+Left"));
+    if (m_focusLeftShortcut == next)
+        return;
+    m_focusLeftShortcut = next;
+    store().setValue(QStringLiteral("focusLeftShortcut"), m_focusLeftShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setFocusRightShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Alt+Right"));
+    if (m_focusRightShortcut == next)
+        return;
+    m_focusRightShortcut = next;
+    store().setValue(QStringLiteral("focusRightShortcut"), m_focusRightShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setFocusUpShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Alt+Up"));
+    if (m_focusUpShortcut == next)
+        return;
+    m_focusUpShortcut = next;
+    store().setValue(QStringLiteral("focusUpShortcut"), m_focusUpShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setFocusDownShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Alt+Down"));
+    if (m_focusDownShortcut == next)
+        return;
+    m_focusDownShortcut = next;
+    store().setValue(QStringLiteral("focusDownShortcut"), m_focusDownShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setTabLeftShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Shift+Left"));
+    if (m_tabLeftShortcut == next)
+        return;
+    m_tabLeftShortcut = next;
+    store().setValue(QStringLiteral("tabLeftShortcut"), m_tabLeftShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setTabRightShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Shift+Right"));
+    if (m_tabRightShortcut == next)
+        return;
+    m_tabRightShortcut = next;
+    store().setValue(QStringLiteral("tabRightShortcut"), m_tabRightShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setNewTabShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+T"));
+    if (m_newTabShortcut == next)
+        return;
+    m_newTabShortcut = next;
+    store().setValue(QStringLiteral("newTabShortcut"), m_newTabShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setCloseTabShortcut(const QString &shortcut)
+{
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+W"));
+    if (m_closeTabShortcut == next)
+        return;
+    m_closeTabShortcut = next;
+    store().setValue(QStringLiteral("closeTabShortcut"), m_closeTabShortcut);
+    emit settingsChanged();
+}
+
+void Settings::setPaneFocusWrap(bool wrap)
+{
+    if (m_paneFocusWrap == wrap)
+        return;
+    m_paneFocusWrap = wrap;
+    store().setValue(QStringLiteral("paneFocusWrap"), m_paneFocusWrap);
+    emit settingsChanged();
+}
+
+void Settings::setDividerDoubleClickEnabled(bool enabled)
+{
+    if (m_dividerDoubleClickEnabled == enabled)
+        return;
+    m_dividerDoubleClickEnabled = enabled;
+    store().setValue(QStringLiteral("dividerDoubleClickEnabled"), m_dividerDoubleClickEnabled);
     emit settingsChanged();
 }
 

@@ -4,6 +4,8 @@
 #include <QColor>
 #include <QMetaObject>
 #include <QSettings>
+#include <QDebug>
+#include "Log.h"
 
 VTermBridge::VTermBridge(QObject *parent)
     : QObject(parent)
@@ -393,10 +395,19 @@ void VTermBridge::sendKey(int key, int mods, const QString &text)
     case Qt::Key_Down: seq = QStringLiteral("\x1b[B"); break;
     case Qt::Key_Left: seq = QStringLiteral("\x1b[D"); break;
     case Qt::Key_Right: seq = QStringLiteral("\x1b[C"); break;
-    // Home / End: CSI H and CSI F are what readline-style shells (zsh, bash)
-    // interpret as beginning/end of the current command line.
-    case Qt::Key_Home: seq = QStringLiteral("\x1b[H"); break;
-    case Qt::Key_End: seq = QStringLiteral("\x1b[F"); break;
+    // Home / End: CSI H and CSI F are not bound by zsh/bash (bell only).
+    // Ctrl+A / Ctrl+E are the readline bindings for beginning/end of the
+    // current command line in both Emacs and Vi modes.
+    case Qt::Key_Home:
+        if (Log::enabled())
+            qDebug() << "sendKey: Home -> Ctrl+A";
+        seq = QStringLiteral("\x01");
+        break;
+    case Qt::Key_End:
+        if (Log::enabled())
+            qDebug() << "sendKey: End -> Ctrl+E";
+        seq = QStringLiteral("\x05");
+        break;
     default: break;
     }
     if (seq.isEmpty()) {

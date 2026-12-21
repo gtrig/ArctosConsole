@@ -160,29 +160,51 @@ Window {
             event.accepted = true;
             return;
         }
-        // Alt+Arrow moves focus between split windows. Intercept before the
-        // key reaches the pty so the shell does not receive the escape sequence.
-        if (event.modifiers & Qt.AltModifier) {
-            if (event.key === Qt.Key_Left) {
-                sessions.moveFocus("left");
-                event.accepted = true;
-                return;
-            }
-            if (event.key === Qt.Key_Right) {
-                sessions.moveFocus("right");
-                event.accepted = true;
-                return;
-            }
-            if (event.key === Qt.Key_Up) {
-                sessions.moveFocus("up");
-                event.accepted = true;
-                return;
-            }
-            if (event.key === Qt.Key_Down) {
-                sessions.moveFocus("down");
-                event.accepted = true;
-                return;
-            }
+        // Configured focus shortcuts (default Alt+Arrow) move focus between
+        // split windows. Intercept before the key reaches the pty so the
+        // shell does not receive the escape sequence.
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.focusLeftShortcut)) {
+            sessions.moveFocus("left", settings.paneFocusWrap);
+            event.accepted = true;
+            return;
+        }
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.focusRightShortcut)) {
+            sessions.moveFocus("right", settings.paneFocusWrap);
+            event.accepted = true;
+            return;
+        }
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.focusUpShortcut)) {
+            sessions.moveFocus("up", settings.paneFocusWrap);
+            event.accepted = true;
+            return;
+        }
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.focusDownShortcut)) {
+            sessions.moveFocus("down", settings.paneFocusWrap);
+            event.accepted = true;
+            return;
+        }
+        // Tab navigation / creation / closing (default Shift+Left/Right,
+        // Ctrl+T / Ctrl+W). Intercept before the pty sees the escape sequence
+        // or the Ctrl+T/W history/word-delete semantics.
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.tabLeftShortcut)) {
+            sessions.moveTab("left");
+            event.accepted = true;
+            return;
+        }
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.tabRightShortcut)) {
+            sessions.moveTab("right");
+            event.accepted = true;
+            return;
+        }
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.newTabShortcut)) {
+            sessions.addSession();
+            event.accepted = true;
+            return;
+        }
+        if (settings.shortcutMatches(event.key, event.modifiers, settings.closeTabShortcut)) {
+            sessions.closeSession(sessions.currentIndex);
+            event.accepted = true;
+            return;
         }
         const ctrlShift = (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier);
         if (ctrlShift && event.key === Qt.Key_C) {
@@ -297,6 +319,7 @@ Window {
         property int tabIndex: 0
         property bool splitTab: true
         property bool dragging: false
+        property bool dragMoved: false
         property real dragRatio: 0.5
         readonly property bool sideBySide: node && node.orientation === "vertical"
         readonly property real shownRatio: dragging ? dragRatio : (node ? node.ratio : 0.5)
@@ -326,11 +349,13 @@ Window {
                 cursorShape: splitPane.sideBySide ? Qt.SizeHorCursor : Qt.SizeVerCursor
                 onPressed: {
                     splitPane.dragging = true;
+                    splitPane.dragMoved = false;
                     splitPane.dragRatio = splitPane.node ? splitPane.node.ratio : 0.5;
                 }
                 onPositionChanged: (mouse) => {
                     if (!pressed)
                         return;
+                    splitPane.dragMoved = true;
                     const span = splitPane.sideBySide ? splitPane.width : splitPane.height;
                     const usable = Math.max(1, span - splitPane.handle);
                     const pos = splitPane.sideBySide
@@ -340,16 +365,22 @@ Window {
                     splitPane.dragRatio = Math.max(minRatio, Math.min(1 - minRatio, pos / usable));
                 }
                 onReleased: {
-                    if (splitPane.node)
+                    // Only apply the drag if the pointer actually moved; a plain
+                    // (double-)click must not overwrite the toggleSplitRatio call.
+                    if (splitPane.dragMoved && splitPane.node)
                         sessions.setSplitRatio(splitPane.node.id, splitPane.dragRatio);
                     splitPane.dragging = false;
+                    splitPane.dragMoved = false;
                 }
-                onCanceled: splitPane.dragging = false
+                onCanceled: {
+                    splitPane.dragging = false;
+                    splitPane.dragMoved = false;
+                }
                 onDoubleClicked: {
                     // Double-click auto-sizes the split in the direction of
                     // the focused pane: expand it to the max, or collapse back
-                    // to 50/50 when already expanded.
-                    if (splitPane.node)
+                    // to 50/50 when already expanded. Disabled via Settings.
+                    if (settings.dividerDoubleClickEnabled && splitPane.node)
                         sessions.toggleSplitRatio(splitPane.node.id);
                 }
             }
@@ -372,6 +403,10 @@ Window {
         property bool splitTab: false
         readonly property bool paneFocused: node && node.id === sessions.focusedPaneId && tabIndex === sessions.currentIndex
         readonly property int inset: leafPane.splitTab ? 6 : 0
+        onPaneFocusedChanged: {
+            if (paneFocused && !controls.settingsOpen && root.renamingIndex < 0 && !root.menuOpen)
+                term.forceActiveFocus();
+        }
         onNodeChanged: {
             if (leafPane.node)
                 root.registerTerm(leafPane.node.id, term);

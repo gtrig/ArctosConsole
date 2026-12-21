@@ -3,6 +3,8 @@
 
 #include <QtGlobal>
 #include <QVariantMap>
+#include <QDebug>
+#include "Log.h"
 
 SessionManager::SessionManager(QObject *parent)
     : QObject(parent)
@@ -276,6 +278,9 @@ void SessionManager::focusPane(int paneId)
         if (!node || node->split)
             continue;
         const bool changed = m_current != i || m_tabs[i].focusedId != paneId;
+        if (Log::enabled())
+            qDebug() << "focusPane" << paneId << "tab" << i << "changed" << changed
+                     << "was" << m_tabs[i].focusedId << "current" << m_current;
         m_current = i;
         m_tabs[i].focusedId = paneId;
         if (!changed)
@@ -446,9 +451,31 @@ bool SessionManager::isDescendant(Node *node, int id) const
     return isDescendant(node->first, id) || isDescendant(node->second, id);
 }
 
-void SessionManager::moveFocus(const QString &direction)
+void SessionManager::moveTab(const QString &direction)
+{
+    if (m_tabs.isEmpty())
+        return;
+    int next = m_current;
+    if (direction == QLatin1String("left"))
+        next = (next <= 0) ? m_tabs.size() - 1 : next - 1;
+    else if (direction == QLatin1String("right"))
+        next = (next >= m_tabs.size() - 1) ? 0 : next + 1;
+    else
+        return;
+    if (next != m_current) {
+        m_current = next;
+        emit currentChanged();
+        emit titleChanged();
+    }
+}
+
+void SessionManager::moveFocus(const QString &direction, bool wrap)
 {
     Tab *tab = currentTab();
+    if (Log::enabled())
+        qDebug() << "moveFocus" << direction << "wrap" << wrap
+                 << "current" << (tab ? tab->focusedId : -1)
+                 << "currentIndex" << m_current;
     if (!tab || !tab->root || !tab->root->split)
         return;
 
@@ -508,6 +535,25 @@ void SessionManager::moveFocus(const QString &direction)
     }
     if (best)
         focusPane(best->id);
+    else if (wrap) {
+        // Wrap to the extreme leaf in the requested direction: rightmost for
+        // left, leftmost for right, bottommost for up, topmost for down.
+        const LeafRect *extreme = nullptr;
+        for (const LeafRect &leaf : leaves) {
+            if (leaf.id == tab->focusedId)
+                continue;
+            if (direction == QLatin1String("left") && (!extreme || leaf.x1 > extreme->x1))
+                extreme = &leaf;
+            else if (direction == QLatin1String("right") && (!extreme || leaf.x0 < extreme->x0))
+                extreme = &leaf;
+            else if (direction == QLatin1String("up") && (!extreme || leaf.y1 > extreme->y1))
+                extreme = &leaf;
+            else if (direction == QLatin1String("down") && (!extreme || leaf.y0 < extreme->y0))
+                extreme = &leaf;
+        }
+        if (extreme)
+            focusPane(extreme->id);
+    }
 }
 
 void SessionManager::toggleSplitRatio(int splitId)
