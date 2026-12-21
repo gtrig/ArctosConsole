@@ -6,8 +6,8 @@
 #include <QString>
 #include <QVector>
 
-// Cached glass plate: figured frost or a polished clear pane with a soft
-// glass reflection, both built from a height field over the drawer background.
+// Cached drawer plate: figured frost, polished clear glass, thick-glass
+// refraction, water ripple, or CRT scanlines over the drawer background.
 class GlassPlate : public QQuickPaintedItem {
     Q_OBJECT
     Q_PROPERTY(QString kind READ kind WRITE setKind NOTIFY plateChanged)
@@ -42,6 +42,7 @@ protected:
 
 private:
     bool clearKind() const { return m_kind == QLatin1String("clear"); }
+    bool needsHeight() const;
     void invalidateHeight();
     void invalidatePlate();
     void rebuildIfNeeded();
@@ -49,6 +50,9 @@ private:
     QImage buildPlate(int width, int height, qreal dpr) const;
     QImage buildFrosted(const QImage &plate, int width, int height, qreal dpr) const;
     QImage buildClear(const QImage &plate, int width, int height, qreal dpr) const;
+    QImage buildRefraction(const QImage &plate, int width, int height, qreal dpr) const;
+    QImage buildRipple(const QImage &plate, int width, int height, qreal dpr) const;
+    QImage buildScanlines(const QImage &plate, int width, int height, qreal dpr) const;
     QImage loadCoverImage(int width, int height) const;
 
     QString m_kind = QStringLiteral("frosted");

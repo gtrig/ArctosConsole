@@ -200,10 +200,17 @@ GlassPlate::GlassPlate(QQuickItem *parent)
     setFillColor(Qt::transparent);
 }
 
+bool GlassPlate::needsHeight() const
+{
+    return m_kind != QLatin1String("scanlines");
+}
+
 void GlassPlate::setKind(const QString &kind)
 {
-    const QString next = kind == QLatin1String("clear") ? QStringLiteral("clear")
-                                                        : QStringLiteral("frosted");
+    QString next = QStringLiteral("frosted");
+    if (kind == QLatin1String("clear") || kind == QLatin1String("refraction")
+        || kind == QLatin1String("ripple") || kind == QLatin1String("scanlines"))
+        next = kind;
     if (m_kind == next)
         return;
     m_kind = next;
@@ -305,17 +312,61 @@ void GlassPlate::rebuildIfNeeded()
 
 void GlassPlate::ensureHeight(int width, int height, qreal dpr)
 {
+    const bool heightReady = needsHeight() ? m_height.size() == width * height : m_height.isEmpty();
     if (m_heightW == width && m_heightH == height && m_heightKind == m_kind
-        && qFuzzyCompare(m_heightDpr + 1.0, dpr + 1.0) && m_height.size() == width * height)
+        && qFuzzyCompare(m_heightDpr + 1.0, dpr + 1.0) && heightReady)
         return;
 
-    m_height.resize(width * height);
     m_heightW = width;
     m_heightH = height;
     m_heightDpr = dpr;
     m_heightKind = m_kind;
 
     const float scale = float(dpr);
+
+    if (!needsHeight()) {
+        m_height.clear();
+        return;
+    }
+
+    m_height.resize(width * height);
+
+    if (m_kind == QLatin1String("refraction")) {
+        for (int y = 0; y < height; ++y) {
+            const float py = float(y) / scale;
+            for (int x = 0; x < width; ++x) {
+                const float px = float(x) / scale;
+                const float wave = 0.46f * std::sin(px / 150.0f + py / 210.0f + 0.4f)
+                    + 0.32f * std::sin(px / 92.0f - py / 130.0f + 1.7f)
+                    + 0.22f * std::sin(px / 64.0f + py / 78.0f - 0.6f)
+                    + 0.12f * std::sin(px / 210.0f - py / 48.0f);
+                m_height[y * width + x] = 0.50f + 0.22f * wave;
+            }
+        }
+        const int blurRadius = std::max(1, int(std::round(1.1f * dpr)));
+        boxBlur(m_height, width, height, blurRadius);
+        return;
+    }
+
+    if (m_kind == QLatin1String("ripple")) {
+        const float cx = 0.50f * float(width);
+        const float cy = 0.48f * float(height);
+        const float waveLen = 78.0f * scale;
+        const float fallR = 520.0f * scale;
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const float dx = float(x) - cx;
+                const float dy = float(y) - cy;
+                const float r = std::sqrt(dx * dx + dy * dy) + 1.0e-3f;
+                const float fall = std::exp(-r / fallR);
+                const float phase = r / waveLen * 6.2831853f;
+                m_height[y * width + x] = fall * std::sin(phase);
+            }
+        }
+        const int blurRadius = std::max(2, int(std::round(2.0f * dpr)));
+        boxBlur(m_height, width, height, blurRadius);
+        return;
+    }
 
     if (clearKind()) {
         for (int y = 0; y < height; ++y) {
@@ -396,8 +447,16 @@ QImage GlassPlate::buildPlate(int width, int height, qreal dpr) const
         plate.fill(m_fillColor.rgb());
     }
 
-    if (m_strength <= 0.001 || m_height.size() != width * height)
+    if (m_strength <= 0.001)
         return plate;
+    if (m_kind == QLatin1String("scanlines"))
+        return buildScanlines(plate, width, height, dpr);
+    if (m_height.size() != width * height)
+        return plate;
+    if (m_kind == QLatin1String("refraction"))
+        return buildRefraction(plate, width, height, dpr);
+    if (m_kind == QLatin1String("ripple"))
+        return buildRipple(plate, width, height, dpr);
     return clearKind() ? buildClear(plate, width, height, dpr)
                        : buildFrosted(plate, width, height, dpr);
 }
@@ -578,6 +637,209 @@ QImage GlassPlate::buildClear(const QImage &plate, int width, int height, qreal 
             g += cool * 0.50f;
             b += cool * 0.80f;
 
+            dst[x] = qRgb(int(clampf(r, 0.0f, 255.0f) + 0.5f),
+                          int(clampf(g, 0.0f, 255.0f) + 0.5f),
+                          int(clampf(b, 0.0f, 255.0f) + 0.5f));
+        }
+    }
+    return out;
+}
+
+QImage GlassPlate::buildRefraction(const QImage &plate, int width, int height, qreal dpr) const
+{
+    const float s = float(m_strength);
+    QImage out(width, height, QImage::Format_RGB32);
+    const float bump = (90.0f + 40.0f * s) * float(dpr);
+    const float refr = (m_imageMode ? (22.0f + 34.0f * s) : 0.0f) * float(dpr);
+
+    const float lx = -0.34f;
+    const float ly = -0.52f;
+    const float lz = 0.78f;
+    const float llen = std::sqrt(lx * lx + ly * ly + lz * lz);
+    const float Lx = lx / llen;
+    const float Ly = ly / llen;
+    const float Lz = lz / llen;
+
+    auto heightAt = [&](int x, int y) {
+        x = std::clamp(x, 0, width - 1);
+        y = std::clamp(y, 0, height - 1);
+        return m_height[y * width + x];
+    };
+
+    for (int y = 0; y < height; ++y) {
+        QRgb *dst = reinterpret_cast<QRgb *>(out.scanLine(y));
+        for (int x = 0; x < width; ++x) {
+            const float dx = (heightAt(x + 1, y) - heightAt(x - 1, y)) * 0.5f;
+            const float dy = (heightAt(x, y + 1) - heightAt(x, y - 1)) * 0.5f;
+            float nx = -dx * bump;
+            float ny = -dy * bump;
+            float nz = 1.0f;
+            const float inv = 1.0f / std::sqrt(nx * nx + ny * ny + nz * nz);
+            nx *= inv;
+            ny *= inv;
+            nz *= inv;
+
+            float col[3];
+            sampleBilinear(plate, float(x) + nx * refr, float(y) + ny * refr, col);
+
+            const float lap = heightAt(x + 1, y) + heightAt(x - 1, y)
+                + heightAt(x, y + 1) + heightAt(x, y - 1) - 4.0f * heightAt(x, y);
+            const float focus = clampf(-lap * (140.0f / std::max(1.0f, float(dpr))), 0.0f, 1.5f);
+            const float ndotl = clampf(nx * Lx + ny * Ly + nz * Lz, 0.0f, 1.0f);
+            const float h = heightAt(x, y);
+
+            float r;
+            float g;
+            float b;
+            if (m_imageMode) {
+                const float shade = 0.95f + 0.08f * ndotl;
+                r = col[0] * shade + focus * (12.0f + 18.0f * s) * 0.94f + (ndotl - 0.74f) * (12.0f + 14.0f * s);
+                g = col[1] * shade + focus * (12.0f + 18.0f * s) * 0.97f + (ndotl - 0.74f) * (12.0f + 14.0f * s);
+                b = col[2] * shade + focus * (12.0f + 18.0f * s) + (ndotl - 0.74f) * (12.0f + 14.0f * s);
+            } else {
+                const float shade = (ndotl - 0.56f) * (92.0f + 64.0f * s);
+                const float vein = focus * (46.0f + 48.0f * s);
+                const float thick = (h - 0.5f) * (38.0f + 26.0f * s);
+                r = col[0] + shade * 0.86f + vein * 0.92f + thick * 0.55f;
+                g = col[1] + shade * 0.92f + vein * 0.96f + thick * 0.76f;
+                b = col[2] + shade + vein + thick;
+            }
+
+            // Break 8-bit contours on the dark fill without changing the warp.
+            const float grain = hash21(x, y, 11) - 0.5f;
+            dst[x] = qRgb(int(clampf(r + grain, 0.0f, 255.0f) + 0.5f),
+                          int(clampf(g + grain, 0.0f, 255.0f) + 0.5f),
+                          int(clampf(b + grain, 0.0f, 255.0f) + 0.5f));
+        }
+    }
+    return out;
+}
+
+QImage GlassPlate::buildRipple(const QImage &plate, int width, int height, qreal dpr) const
+{
+    const float s = float(m_strength);
+    QImage out(width, height, QImage::Format_RGB32);
+    const float bump = (36.0f + 16.0f * s) * float(dpr);
+    const float scale = float(dpr);
+
+    const float cx = 0.50f * float(width);
+    const float cy = 0.48f * float(height);
+    const float waveLen = 78.0f * scale;
+    const float fallR = 520.0f * scale;
+
+    const float lx = -0.36f;
+    const float ly = -0.55f;
+    const float lz = 0.75f;
+    const float llen = std::sqrt(lx * lx + ly * ly + lz * lz);
+    const float Lx = lx / llen;
+    const float Ly = ly / llen;
+    const float Lz = lz / llen;
+    float Hx = Lx;
+    float Hy = Ly;
+    float Hz = Lz + 1.0f;
+    const float hlen = std::sqrt(Hx * Hx + Hy * Hy + Hz * Hz);
+    Hx /= hlen;
+    Hy /= hlen;
+    Hz /= hlen;
+    const float specPower = 14.0f - 3.0f * s;
+
+    auto heightAt = [&](int x, int y) {
+        x = std::clamp(x, 0, width - 1);
+        y = std::clamp(y, 0, height - 1);
+        return m_height[y * width + x];
+    };
+
+    for (int y = 0; y < height; ++y) {
+        QRgb *dst = reinterpret_cast<QRgb *>(out.scanLine(y));
+        for (int x = 0; x < width; ++x) {
+            const float dx = (heightAt(x + 1, y) - heightAt(x - 1, y)) * 0.5f;
+            const float dy = (heightAt(x, y + 1) - heightAt(x, y - 1)) * 0.5f;
+            float nx = -dx * bump;
+            float ny = -dy * bump;
+            float nz = 1.0f;
+            const float inv = 1.0f / std::sqrt(nx * nx + ny * ny + nz * nz);
+            nx *= inv;
+            ny *= inv;
+            nz *= inv;
+
+            const float rx = float(x) - cx;
+            const float ry = float(y) - cy;
+            const float r = std::sqrt(rx * rx + ry * ry) + 1.0e-3f;
+            const float fall = std::exp(-r / fallR);
+            const float phase = r / waveLen * 6.2831853f;
+            const float disp = (8.0f + 16.0f * s) * scale * fall * std::cos(phase);
+            const float sx = float(x) + (rx / r) * disp;
+            const float sy = float(y) + (ry / r) * disp;
+
+            float col[3];
+            if (m_imageMode)
+                sampleBilinear(plate, sx, sy, col);
+            else
+                sampleBilinear(plate, float(x), float(y), col);
+
+            const float ndotl = clampf(nx * Lx + ny * Ly + nz * Lz, 0.0f, 1.0f);
+            const float ndoth = clampf(nx * Hx + ny * Hy + nz * Hz, 0.0f, 1.0f);
+            const float spec = std::pow(ndoth, specPower);
+            const float h = heightAt(x, y);
+            const float crest = std::max(h, 0.0f);
+            const float trough = std::max(-h, 0.0f);
+
+            float rr;
+            float gg;
+            float bb;
+            if (m_imageMode) {
+                const float lift = (ndotl - 0.66f) * (14.0f + 14.0f * s) + spec * (10.0f + 12.0f * s)
+                    - trough * (4.0f + 5.0f * s);
+                rr = col[0] + lift;
+                gg = col[1] + lift;
+                bb = col[2] + lift;
+            } else {
+                const float shade = (ndotl - 0.55f) * (26.0f + 22.0f * s);
+                rr = col[0] + shade * 0.86f + crest * (5.0f + 6.0f * s) - trough * (5.0f + 5.0f * s)
+                    + spec * (16.0f + 14.0f * s) * 0.93f;
+                gg = col[1] + shade * 0.92f + crest * (5.0f + 6.0f * s) - trough * (5.0f + 5.0f * s)
+                    + spec * (16.0f + 14.0f * s) * 0.96f;
+                bb = col[2] + shade + crest * (5.0f + 6.0f * s) - trough * (5.0f + 5.0f * s)
+                    + spec * (16.0f + 14.0f * s);
+            }
+
+            const float grain = hash21(x, y, 17) - 0.5f;
+            dst[x] = qRgb(int(clampf(rr + grain, 0.0f, 255.0f) + 0.5f),
+                          int(clampf(gg + grain, 0.0f, 255.0f) + 0.5f),
+                          int(clampf(bb + grain, 0.0f, 255.0f) + 0.5f));
+        }
+    }
+    return out;
+}
+
+QImage GlassPlate::buildScanlines(const QImage &plate, int width, int height, qreal dpr) const
+{
+    const float s = float(m_strength);
+    QImage out(width, height, QImage::Format_RGB32);
+    const float period = 3.6f * float(dpr);
+
+    for (int y = 0; y < height; ++y) {
+        const float line = 0.5f + 0.5f * std::cos((float(y) / period) * 6.2831853f);
+        const float gap = std::pow(clampf(1.0f - line, 0.0f, 1.0f), 1.15f);
+        const QRgb *src = reinterpret_cast<const QRgb *>(plate.constScanLine(y));
+        QRgb *dst = reinterpret_cast<QRgb *>(out.scanLine(y));
+        for (int x = 0; x < width; ++x) {
+            const QRgb pixel = src[x];
+            float r = float(qRed(pixel));
+            float g = float(qGreen(pixel));
+            float b = float(qBlue(pixel));
+            if (m_imageMode) {
+                const float dark = (0.22f + 0.36f * s) * gap;
+                r *= 1.0f - dark;
+                g *= 1.0f - dark;
+                b *= 1.0f - dark;
+            } else {
+                const float dark = (0.30f + 0.32f * s) * gap;
+                const float lift = (0.070f + 0.080f * s) * line * 86.0f;
+                r = r * (1.0f - dark) + lift * 0.88f;
+                g = g * (1.0f - dark) + lift * 0.93f;
+                b = b * (1.0f - dark) + lift;
+            }
             dst[x] = qRgb(int(clampf(r, 0.0f, 255.0f) + 0.5f),
                           int(clampf(g, 0.0f, 255.0f) + 0.5f),
                           int(clampf(b, 0.0f, 255.0f) + 0.5f));
