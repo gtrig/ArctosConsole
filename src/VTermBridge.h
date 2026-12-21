@@ -67,11 +67,16 @@ signals:
     void scrollChanged();
     void historyLinesChanged();
     void screenChanged();
+    // Emitted once when the shell process running in this bridge exits
+    // (e.g. the user typed `exit`). SessionManager listens to this to close
+    // the pane/tab holding this bridge.
+    void processExited();
 
 private:
     void feed(const char *data, int len);
     void drainOutput();
     void scanTitle(const char *data, size_t len);
+    void onPtyExited();
     void setCursorVisible(bool visible);
     void scheduleRefresh();
     void flushRefresh();
@@ -96,6 +101,7 @@ private:
     QColor m_defaultFg{255, 255, 255};
     QColor m_defaultBg{26, 27, 38};
     bool m_refreshQueued = false;
+    bool m_processExited = false;
     QTimer m_ptyResizeTimer;
     int m_sbCapacity = 80;
     int m_lastRows = -1;

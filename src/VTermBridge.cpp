@@ -50,10 +50,7 @@ VTermBridge::VTermBridge(QObject *parent)
     connect(m_pty, &Pty::dataReady, this, [this](const QByteArray &data) {
         feed(data.constData(), data.size());
     });
-    connect(m_pty, &Pty::exited, this, [this] {
-        emit geometryChanged();
-        emit cursorChanged();
-    });
+    connect(m_pty, &Pty::exited, this, &VTermBridge::onPtyExited);
 }
 
 VTermBridge::~VTermBridge()
@@ -73,6 +70,7 @@ void VTermBridge::start()
             m_title = QStringLiteral("shell");
         emit titleChanged();
     }
+    m_processExited = false;
     m_pty->start();
     // The view may already have resized the vterm before the pty existed.
     m_pty->resize(rows(), cols());
@@ -126,6 +124,16 @@ void VTermBridge::feed(const char *data, int len)
     drainOutput();
     m_scrollOffset = qBound(0, m_scrollOffset, qMax(0, totalLines() - rows()));
     scheduleRefresh();
+}
+
+void VTermBridge::onPtyExited()
+{
+    emit geometryChanged();
+    emit cursorChanged();
+    if (m_processExited)
+        return;
+    m_processExited = true;
+    emit processExited();
 }
 
 void VTermBridge::scheduleRefresh()
@@ -385,6 +393,10 @@ void VTermBridge::sendKey(int key, int mods, const QString &text)
     case Qt::Key_Down: seq = QStringLiteral("\x1b[B"); break;
     case Qt::Key_Left: seq = QStringLiteral("\x1b[D"); break;
     case Qt::Key_Right: seq = QStringLiteral("\x1b[C"); break;
+    // Home / End: CSI H and CSI F are what readline-style shells (zsh, bash)
+    // interpret as beginning/end of the current command line.
+    case Qt::Key_Home: seq = QStringLiteral("\x1b[H"); break;
+    case Qt::Key_End: seq = QStringLiteral("\x1b[F"); break;
     default: break;
     }
     if (seq.isEmpty()) {

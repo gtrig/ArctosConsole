@@ -36,6 +36,11 @@ void SessionManager::watchBridge(VTermBridge *bridge)
         emit titleChanged();
         emit sessionsChanged();
     });
+    // When the shell process behind this bridge exits (e.g. user typed `exit`),
+    // close the pane holding it. If it is the only pane on the only tab,
+    // closeSession respawns a fresh terminal instead of leaving an empty tab.
+    connect(bridge, &VTermBridge::processExited, this,
+            [this, bridge] { handleBridgeExited(bridge); });
 }
 
 void SessionManager::destroyNode(Node *node, bool deleteBridge)
@@ -335,10 +340,48 @@ void SessionManager::closeFocusedPane()
         closeSession(m_current);
         return;
     }
-
     Node *leaf = findNode(tab->root, tab->focusedId);
-    Node *parent = findParent(tab->root, tab->focusedId);
-    if (!leaf || leaf->split || !parent)
+    if (!leaf || leaf->split)
+        return;
+    collapseLeaf(tab, leaf);
+}
+
+SessionManager::Node *SessionManager::findNodeByBridge(Node *node, VTermBridge *bridge) const
+{
+    if (!node)
+        return nullptr;
+    if (!node->split && node->bridge == bridge)
+        return node;
+    if (Node *found = findNodeByBridge(node->first, bridge))
+        return found;
+    return findNodeByBridge(node->second, bridge);
+}
+
+void SessionManager::handleBridgeExited(VTermBridge *bridge)
+{
+    if (!bridge || m_tabs.isEmpty())
+        return;
+    for (int i = 0; i < m_tabs.size(); ++i) {
+        Node *node = findNodeByBridge(m_tabs[i].root, bridge);
+        if (!node)
+            continue;
+        if (!m_tabs[i].root->split) {
+            // Single-leaf tab: closing it removes the tab, unless it is the
+            // only tab, in which case closeSession spawns a fresh terminal.
+            closeSession(i);
+            return;
+        }
+        collapseLeaf(&m_tabs[i], node);
+        return;
+    }
+}
+
+void SessionManager::collapseLeaf(Tab *tab, Node *leaf)
+{
+    if (!tab || !tab->root || !leaf || leaf->split)
+        return;
+    Node *parent = findParent(tab->root, leaf->id);
+    if (!parent)
         return;
 
     Node *sibling = parent->first == leaf ? parent->second : parent->first;
@@ -370,6 +413,124 @@ void SessionManager::closeFocusedPane()
     emit sessionsChanged();
     emit currentChanged();
     emit titleChanged();
+}
+
+void SessionManager::collectLeavesWithRect(Node *node, qreal x0, qreal y0, qreal x1, qreal y1,
+                                           QVector<LeafRect> *out) const
+{
+    if (!node)
+        return;
+    if (!node->split) {
+        out->append(LeafRect{node->id, x0, y0, x1, y1});
+        return;
+    }
+    // "vertical" splits are side-by-side (first = left), "horizontal" splits
+    // are stacked (first = top) — matching splitFocused().
+    if (node->orientation == QLatin1String("vertical")) {
+        const qreal mid = x0 + (x1 - x0) * node->ratio;
+        collectLeavesWithRect(node->first, x0, y0, mid, y1, out);
+        collectLeavesWithRect(node->second, mid, y0, x1, y1, out);
+    } else {
+        const qreal mid = y0 + (y1 - y0) * node->ratio;
+        collectLeavesWithRect(node->first, x0, y0, x1, mid, out);
+        collectLeavesWithRect(node->second, x0, mid, x1, y1, out);
+    }
+}
+
+bool SessionManager::isDescendant(Node *node, int id) const
+{
+    if (!node)
+        return false;
+    if (node->id == id)
+        return true;
+    return isDescendant(node->first, id) || isDescendant(node->second, id);
+}
+
+void SessionManager::moveFocus(const QString &direction)
+{
+    Tab *tab = currentTab();
+    if (!tab || !tab->root || !tab->root->split)
+        return;
+
+    QVector<LeafRect> leaves;
+    collectLeavesWithRect(tab->root, 0.0, 0.0, 1.0, 1.0, &leaves);
+    const LeafRect *current = nullptr;
+    for (const LeafRect &leaf : leaves) {
+        if (leaf.id == tab->focusedId) {
+            current = &leaf;
+            break;
+        }
+    }
+    if (!current)
+        return;
+
+    const qreal eps = 1e-9;
+    const LeafRect *best = nullptr;
+    qreal bestGap = 0.0;
+    qreal bestOverlap = 0.0;
+
+    for (const LeafRect &leaf : leaves) {
+        if (leaf.id == tab->focusedId)
+            continue;
+        qreal gap = 0.0;
+        qreal overlap = 0.0;
+        if (direction == QLatin1String("left")) {
+            if (leaf.x1 > current->x0 + eps)
+                continue;
+            gap = current->x0 - leaf.x1;
+            overlap = qMin(current->y1, leaf.y1) - qMax(current->y0, leaf.y0);
+        } else if (direction == QLatin1String("right")) {
+            if (leaf.x0 < current->x1 - eps)
+                continue;
+            gap = leaf.x0 - current->x1;
+            overlap = qMin(current->y1, leaf.y1) - qMax(current->y0, leaf.y0);
+        } else if (direction == QLatin1String("up")) {
+            if (leaf.y1 > current->y0 + eps)
+                continue;
+            gap = current->y0 - leaf.y1;
+            overlap = qMin(current->x1, leaf.x1) - qMax(current->x0, leaf.x0);
+        } else if (direction == QLatin1String("down")) {
+            if (leaf.y0 < current->y1 - eps)
+                continue;
+            gap = leaf.y0 - current->y1;
+            overlap = qMin(current->x1, leaf.x1) - qMax(current->x0, leaf.x0);
+        } else {
+            return;
+        }
+        if (overlap <= 0.0)
+            continue;
+        // Prefer the nearest edge, then the largest overlapping interval.
+        if (!best || gap < bestGap - eps || (qAbs(gap - bestGap) <= eps && overlap > bestOverlap)) {
+            best = &leaf;
+            bestGap = gap;
+            bestOverlap = overlap;
+        }
+    }
+    if (best)
+        focusPane(best->id);
+}
+
+void SessionManager::toggleSplitRatio(int splitId)
+{
+    for (Tab &tab : m_tabs) {
+        Node *node = findNode(tab.root, splitId);
+        if (!node || !node->split)
+            continue;
+        if (isDescendant(node->first, tab.focusedId)) {
+            const qreal next = node->ratio >= 0.85 ? 0.5 : 0.85;
+            if (qAbs(node->ratio - next) > 0.001) {
+                node->ratio = next;
+                emit sessionsChanged();
+            }
+        } else if (isDescendant(node->second, tab.focusedId)) {
+            const qreal next = node->ratio <= 0.15 ? 0.5 : 0.15;
+            if (qAbs(node->ratio - next) > 0.001) {
+                node->ratio = next;
+                emit sessionsChanged();
+            }
+        }
+        return;
+    }
 }
 
 void SessionManager::setSplitRatio(int splitId, qreal ratio)

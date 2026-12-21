@@ -41,6 +41,14 @@ public:
     Q_INVOKABLE void closeFocusedPane();
     Q_INVOKABLE void closePane(int paneId);
     Q_INVOKABLE void setSplitRatio(int splitId, qreal ratio);
+    // Move focus to the leaf in the given direction ("left", "right", "up",
+    // "down") within the current tab's split tree, geometrically. No-op if
+    // there is no adjacent leaf in that direction.
+    Q_INVOKABLE void moveFocus(const QString &direction);
+    // Double-click divider behaviour: toggle the split so the pane on the
+    // side holding the focused leaf expands to the maximum (0.85 / 0.15),
+    // collapsing back to 0.5 when already expanded.
+    Q_INVOKABLE void toggleSplitRatio(int splitId);
 
 signals:
     void sessionsChanged();
@@ -73,6 +81,19 @@ private:
     QString leafTitle(Node *node) const;
     void destroyNode(Node *node, bool deleteBridge);
     void watchBridge(VTermBridge *bridge);
+    void handleBridgeExited(VTermBridge *bridge);
+    Node *findNodeByBridge(Node *node, VTermBridge *bridge) const;
+    void collapseLeaf(Tab *tab, Node *leaf);
+    struct LeafRect {
+        int id = 0;
+        qreal x0 = 0;
+        qreal y0 = 0;
+        qreal x1 = 1;
+        qreal y1 = 1;
+    };
+    void collectLeavesWithRect(Node *node, qreal x0, qreal y0, qreal x1, qreal y1,
+                               QVector<LeafRect> *out) const;
+    bool isDescendant(Node *node, int id) const;
     Tab *currentTab();
     const Tab *currentTab() const;
 

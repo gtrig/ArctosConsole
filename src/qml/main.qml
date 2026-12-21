@@ -160,6 +160,30 @@ Window {
             event.accepted = true;
             return;
         }
+        // Alt+Arrow moves focus between split windows. Intercept before the
+        // key reaches the pty so the shell does not receive the escape sequence.
+        if (event.modifiers & Qt.AltModifier) {
+            if (event.key === Qt.Key_Left) {
+                sessions.moveFocus("left");
+                event.accepted = true;
+                return;
+            }
+            if (event.key === Qt.Key_Right) {
+                sessions.moveFocus("right");
+                event.accepted = true;
+                return;
+            }
+            if (event.key === Qt.Key_Up) {
+                sessions.moveFocus("up");
+                event.accepted = true;
+                return;
+            }
+            if (event.key === Qt.Key_Down) {
+                sessions.moveFocus("down");
+                event.accepted = true;
+                return;
+            }
+        }
         const ctrlShift = (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier);
         if (ctrlShift && event.key === Qt.Key_C) {
             term.copySelection();
@@ -321,6 +345,13 @@ Window {
                     splitPane.dragging = false;
                 }
                 onCanceled: splitPane.dragging = false
+                onDoubleClicked: {
+                    // Double-click auto-sizes the split in the direction of
+                    // the focused pane: expand it to the max, or collapse back
+                    // to 50/50 when already expanded.
+                    if (splitPane.node)
+                        sessions.toggleSplitRatio(splitPane.node.id);
+                }
             }
         }
         PaneTree {
