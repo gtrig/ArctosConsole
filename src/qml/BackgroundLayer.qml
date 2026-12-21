@@ -376,13 +376,18 @@ Item {
         visible: root.useSplit
     }
 
-    // Frosted glass: uniform diffusion. The wallpaper is drawn from a
-    // downscaled source rect (smaller source -> full destination) so
-    // interpolation blurs detail uniformly — no tiles, no jitter, no
-    // patchiness. A milky frost veil and fine grain sit on top; the rim
-    // is a soft white gradient fading inward. Fill-only mode still shows
-    // the veil, grain and rim. Reuses warpImage; falls back gracefully
-    // if the image is not Ready.
+    // Frosted glass: coherent geometric distortion, not uniform blur.
+    // The wallpaper is drawn in 16px tiles, each sampled from a
+    // sinusoidally displaced source position (low-frequency field +
+    // small high-frequency component, so neighbouring tiles stay
+    // aligned). The source rect is downscaled below the destination
+    // tile, so interpolation blurs detail while the displacement
+    // warps the image — matte diffusion with visible distortion.
+    // A second, fainter pass with amplified displacement simulates
+    // light scattering through the rough surface. A milky veil,
+    // fine grain and a bright rim finish the frost. Fill-only mode
+    // shows wavy frost bands warped by the same field. Reuses
+    // warpImage; falls back gracefully if the image is not Ready.
     Canvas {
         id: frostedCanvas
         anchors.fill: parent
@@ -404,31 +409,95 @@ Item {
                 ctx.fillStyle = g;
                 ctx.fillRect(x, y, w, h);
             }
+            function wavyFrostBand(y, h, amp, freq, phase, peak) {
+                ctx.beginPath();
+                const steps = 44;
+                for (let i = 0; i <= steps; ++i) {
+                    const t = i / steps;
+                    const x = t * width;
+                    const yy = y + Math.sin(t * Math.PI * 2 * freq + phase) * amp;
+                    if (i === 0) ctx.moveTo(x, yy);
+                    else ctx.lineTo(x, yy);
+                }
+                for (let i = steps; i >= 0; --i) {
+                    const t = i / steps;
+                    ctx.lineTo(t * width, y + h + Math.sin(t * Math.PI * 2 * freq + phase + 0.9) * amp);
+                }
+                ctx.closePath();
+                const g = ctx.createLinearGradient(0, y - amp, 0, y + h + amp);
+                g.addColorStop(0, "rgba(255,255,255,0)");
+                g.addColorStop(0.5, "rgba(255,255,255," + peak + ")");
+                g.addColorStop(1, "rgba(255,255,255,0)");
+                ctx.globalCompositeOperation = "screen";
+                ctx.fillStyle = g;
+                ctx.fill();
+                ctx.globalCompositeOperation = "source-over";
+            }
+            function frostDisplacement(cx, cy, amp, phase) {
+                // Low-frequency field (dominant, coherent across tiles)
+                // plus a small high-frequency component for rough texture.
+                const dx = amp * Math.sin(cx * 0.009 + cy * 0.006 + phase)
+                    + amp * 0.30 * Math.sin(cx * 0.05 + cy * 0.03 + phase * 1.7);
+                const dy = amp * Math.cos(cx * 0.008 + cy * 0.011 + phase + 1.1)
+                    + amp * 0.30 * Math.cos(cx * 0.04 + cy * 0.05 + phase * 1.3);
+                return { dx: dx, dy: dy };
+            }
+            function drawWarpedPass(ampScale, alpha) {
+                if (!root.imageMode || warpImage.status !== Image.Ready || warpImage.implicitWidth <= 0)
+                    return;
+                const tile = 16;
+                const amp = (4 + root.amount * 12) * ampScale;
+                const diffusion = 0.55 - 0.25 * root.amount; // smaller source -> stronger blur
+                const scale = Math.max(width / warpImage.implicitWidth, height / warpImage.implicitHeight);
+                const dw = warpImage.implicitWidth * scale;
+                const dh = warpImage.implicitHeight * scale;
+                const ox = (width - dw) / 2;
+                const oy = (height - dh) / 2;
+                const srcRatioX = warpImage.implicitWidth / dw;
+                const srcRatioY = warpImage.implicitHeight / dh;
+                ctx.globalAlpha = alpha;
+                for (let y = 0; y < height; y += tile) {
+                    const h = Math.min(tile, height - y);
+                    for (let x = 0; x < width; x += tile) {
+                        const w = Math.min(tile, width - x);
+                        const cx = x + w / 2;
+                        const cy = y + h / 2;
+                        const d = frostDisplacement(cx, cy, amp, 0.4);
+                        const srcX = (cx + d.dx - ox) * srcRatioX;
+                        const srcY = (cy + d.dy - oy) * srcRatioY;
+                        const srcW = Math.max(1, w * srcRatioX * diffusion);
+                        const srcH = Math.max(1, h * srcRatioY * diffusion);
+                        const clampedX = Math.max(0, Math.min(srcX, Math.max(0, warpImage.implicitWidth - srcW)));
+                        const clampedY = Math.max(0, Math.min(srcY, Math.max(0, warpImage.implicitHeight - srcH)));
+                        ctx.drawImage(warpImage, clampedX, clampedY, srcW, srcH, x, y, w, h);
+                    }
+                }
+                ctx.globalAlpha = 1;
+            }
 
             ctx.fillStyle = root.cssColor(root.fillColor);
             ctx.fillRect(0, 0, width, height);
 
             if (root.imageMode && warpImage.status === Image.Ready && warpImage.implicitWidth > 0) {
-                // Downscale the wallpaper: smaller source rect -> full
-                // destination. The interpolation blurs detail uniformly.
-                // Higher amount -> smaller source -> stronger frost.
-                const srcW = Math.max(1, warpImage.implicitWidth * (0.28 - 0.13 * root.amount));
-                const srcH = Math.max(1, warpImage.implicitHeight * (0.28 - 0.13 * root.amount));
-                const scale = Math.max(width / srcW, height / srcH);
-                const dw = srcW * scale;
-                const dh = srcH * scale;
-                const ox = (width - dw) / 2;
-                const oy = (height - dh) / 2;
-                ctx.drawImage(warpImage, 0, 0, srcW, srcH, ox, oy, dw, dh);
+                // Main warped + diffused pass.
+                drawWarpedPass(1.0, 1.0);
+                // Fainter, more displaced pass: scattering halo.
+                drawWarpedPass(1.35, 0.35);
+            } else {
+                // Fill-only: wavy frost bands show distortion without an image.
+                const period = 36;
+                const amp = 6 + root.amount * 10;
+                for (let y = 0; y < height; y += period) {
+                    wavyFrostBand(y + period * 0.5, period * 0.4, amp, 1.1, y * 0.08, 0.06 + root.amount * 0.12);
+                }
             }
 
-            // Milky frost veil: uniform white diffusion over the blurred image.
-            ctx.fillStyle = "rgba(255,255,255," + (0.28 + root.amount * 0.32) + ")";
+            // Milky frost veil: uniform white diffusion over the warped image.
+            ctx.fillStyle = "rgba(255,255,255," + (0.22 + root.amount * 0.28) + ")";
             ctx.fillRect(0, 0, width, height);
 
-            // Fine frost grain: uniform, low-opacity 1px speckles. This is
-            // the matte texture of frosted glass — not dense black/white dots.
-            const density = 0.12 + root.amount * 0.18;
+            // Fine frost grain: uniform, low-opacity 1px speckles.
+            const density = 0.15 + root.amount * 0.20;
             const grainAlpha = 0.06 + root.amount * 0.10;
             for (let y = 0; y < height; y += 2) {
                 for (let x = 0; x < width; x += 2) {
