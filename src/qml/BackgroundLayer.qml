@@ -376,16 +376,16 @@ Item {
         visible: root.useSplit
     }
 
-    // Frosted glass: gentle, coherent distortion with no seams.
-    // The wallpaper is drawn in large 32px tiles, each sampled from a
-    // low-frequency sinusoidal displacement field (period ~150-250px),
-    // so neighbouring tiles stay aligned and no lines or grid appear.
-    // The source rect is downscaled below the destination tile, so
-    // interpolation blurs detail while the displacement warps the
-    // image — matte diffusion with subtle distortion. A milky veil,
-    // fine grain and a bright rim finish the frost. Fill-only mode
-    // shows only the veil, grain and rim (no bands). Reuses warpImage;
-    // falls back gracefully if the image is not Ready.
+    // Frosted glass, matching a photo through rough glass: granular,
+    // speckled, locally distorted. The wallpaper is drawn at half
+    // resolution, then rebuilt pixel by pixel: each output pixel
+    // samples the source at a position displaced by a bilinearly
+    // interpolated random grid (smooth, so no tile seams) plus a
+    // per-pixel jitter, averaged over a small neighbourhood for
+    // diffusion. Bright/dark speckles give the sandy frost texture.
+    // The result is then upscaled with smoothing. Fill-only mode
+    // still shows the veil, grain and rim. Reuses warpImage; falls
+    // back gracefully if the image is not Ready.
     Canvas {
         id: frostedCanvas
         anchors.fill: parent
@@ -412,39 +412,103 @@ Item {
             ctx.fillRect(0, 0, width, height);
 
             if (root.imageMode && warpImage.status === Image.Ready && warpImage.implicitWidth > 0) {
-                const tile = 32;
-                const amp = 3 + root.amount * 7; // gentle: 3..10px, ~7px at 60
-                const diffusion = 0.5 - 0.2 * root.amount; // smaller source -> stronger blur
-                const scale = Math.max(width / warpImage.implicitWidth, height / warpImage.implicitHeight);
+                const sw = Math.max(1, Math.floor(width / 2));
+                const sh = Math.max(1, Math.floor(height / 2));
+                const scale = Math.max(sw / warpImage.implicitWidth, sh / warpImage.implicitHeight);
                 const dw = warpImage.implicitWidth * scale;
                 const dh = warpImage.implicitHeight * scale;
-                const ox = (width - dw) / 2;
-                const oy = (height - dh) / 2;
-                const srcRatioX = warpImage.implicitWidth / dw;
-                const srcRatioY = warpImage.implicitHeight / dh;
-                for (let y = 0; y < height; y += tile) {
-                    const h = Math.min(tile, height - y);
-                    for (let x = 0; x < width; x += tile) {
-                        const w = Math.min(tile, width - x);
-                        const cx = x + w / 2;
-                        const cy = y + h / 2;
-                        // Low-frequency only: smooth across tile boundaries.
-                        const dx = amp * Math.sin(cx * 0.007 + cy * 0.005 + 0.4);
-                        const dy = amp * Math.cos(cx * 0.006 + cy * 0.009 + 1.1);
-                        const srcX = (cx + dx - ox) * srcRatioX;
-                        const srcY = (cy + dy - oy) * srcRatioY;
-                        const srcW = Math.max(1, w * srcRatioX * diffusion);
-                        const srcH = Math.max(1, h * srcRatioY * diffusion);
-                        const clampedX = Math.max(0, Math.min(srcX, Math.max(0, warpImage.implicitWidth - srcW)));
-                        const clampedY = Math.max(0, Math.min(srcY, Math.max(0, warpImage.implicitHeight - srcH)));
-                        ctx.drawImage(warpImage, clampedX, clampedY, srcW, srcH, x, y, w, h);
+                ctx.drawImage(warpImage, (sw - dw) / 2, (sh - dh) / 2, dw, dh);
+                const src = ctx.getImageData(0, 0, sw, sh);
+                const srcData = src.data;
+                const dest = ctx.createImageData(sw, sh);
+                const destData = dest.data;
+
+                // Random displacement grid, bilinearly interpolated so
+                // displacement is continuous across the whole image.
+                const cell = 20;
+                const gw = Math.ceil(sw / cell) + 1;
+                const gh = Math.ceil(sh / cell) + 1;
+                const gridX = new Array(gw * gh);
+                const gridY = new Array(gw * gh);
+                for (let gy = 0; gy < gh; ++gy) {
+                    for (let gx = 0; gx < gw; ++gx) {
+                        gridX[gy * gw + gx] = (pseudo(gx * 13.7, gy * 19.3) - 0.5) * 2;
+                        gridY[gy * gw + gx] = (pseudo(gx * 17.3 + 7, gy * 13.7 + 11) - 0.5) * 2;
                     }
                 }
-            }
+                function samplePixel(px, py) {
+                    const cx = Math.max(0, Math.min(sw - 1, Math.round(px)));
+                    const cy = Math.max(0, Math.min(sh - 1, Math.round(py)));
+                    const idx = (cy * sw + cx) * 4;
+                    return [srcData[idx], srcData[idx + 1], srcData[idx + 2], srcData[idx + 3]];
+                }
 
-            // Milky frost veil: uniform white diffusion over the warped image.
-            ctx.fillStyle = "rgba(255,255,255," + (0.28 + root.amount * 0.32) + ")";
-            ctx.fillRect(0, 0, width, height);
+                const amp = 6 + root.amount * 8; // 6..14px at half resolution
+                const jitterAmp = 2 * root.amount;
+                const grainDensity = 0.25 + root.amount * 0.35;
+                const grainStrength = 0.3 + root.amount * 0.4;
+                const veil = 0.2 + root.amount * 0.25;
+
+                for (let y = 0; y < sh; ++y) {
+                    const fy = y / cell;
+                    const iy = Math.min(Math.max(0, Math.floor(fy)), gh - 2);
+                    const ty = fy - iy;
+                    for (let x = 0; x < sw; ++x) {
+                        const fx = x / cell;
+                        const ix = Math.min(Math.max(0, Math.floor(fx)), gw - 2);
+                        const tx = fx - ix;
+                        // Bilinear interpolation of the displacement field.
+                        const g0 = gridX[iy * gw + ix], g1 = gridX[iy * gw + ix + 1];
+                        const g2 = gridX[(iy + 1) * gw + ix], g3 = gridX[(iy + 1) * gw + ix + 1];
+                        const dx = (g0 * (1 - tx) * (1 - ty) + g1 * tx * (1 - ty)
+                            + g2 * (1 - tx) * ty + g3 * tx * ty) * amp
+                            + (pseudo(x * 19, y * 23) - 0.5) * 2 * jitterAmp;
+                        const h0 = gridY[iy * gw + ix], h1 = gridY[iy * gw + ix + 1];
+                        const h2 = gridY[(iy + 1) * gw + ix], h3 = gridY[(iy + 1) * gw + ix + 1];
+                        const dy = (h0 * (1 - tx) * (1 - ty) + h1 * tx * (1 - ty)
+                            + h2 * (1 - tx) * ty + h3 * tx * ty) * amp
+                            + (pseudo(x * 23, y * 19) - 0.5) * 2 * jitterAmp;
+
+                        // Diffusion: average the displaced sample with
+                        // its right and lower neighbours (3-tap blur).
+                        const p0 = samplePixel(x + dx, y + dy);
+                        const p1 = samplePixel(x + dx + 1, y + dy);
+                        const p2 = samplePixel(x + dx, y + dy + 1);
+                        let r = (p0[0] + p1[0] + p2[0]) / 3;
+                        let g = (p0[1] + p1[1] + p2[1]) / 3;
+                        let b = (p0[2] + p1[2] + p2[2]) / 3;
+                        let a = (p0[3] + p1[3] + p2[3]) / 3;
+
+                        // Sandy frost speckle: bright or dark grain.
+                        const gp = pseudo(x * 17, y * 19);
+                        if (gp < grainDensity) {
+                            const mix = grainStrength * (gp / grainDensity);
+                            if (gp < grainDensity * 0.5) {
+                                r = r + (255 - r) * mix;
+                                g = g + (255 - g) * mix;
+                                b = b + (255 - b) * mix;
+                            } else {
+                                r = r * (1 - mix);
+                                g = g * (1 - mix);
+                                b = b * (1 - mix);
+                            }
+                        }
+                        // Milky frost veil.
+                        r = r * (1 - veil) + 255 * veil;
+                        g = g * (1 - veil) + 255 * veil;
+                        b = b * (1 - veil) + 255 * veil;
+
+                        const idx = (y * sw + x) * 4;
+                        destData[idx] = Math.round(r);
+                        destData[idx + 1] = Math.round(g);
+                        destData[idx + 2] = Math.round(b);
+                        destData[idx + 3] = Math.round(a);
+                    }
+                }
+                // Upscale the warped half-resolution image: the
+                // smoothing gives the diffusion of frosted glass.
+                ctx.drawImage(dest, 0, 0, width, height);
+            }
 
             // Fine frost grain: uniform, low-opacity 1px speckles.
             const density = 0.12 + root.amount * 0.18;
