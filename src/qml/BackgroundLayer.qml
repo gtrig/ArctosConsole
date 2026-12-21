@@ -18,7 +18,8 @@ Item {
     }
     readonly property bool imageMode: mode === "image" && imageSource !== ""
     readonly property bool useBlur: effect === "frosted" || effect === "clear"
-    readonly property bool useWarp: effect === "refraction" || effect === "ripple" || effect === "scanlines"
+    readonly property bool useWarp: effect === "ripple" || effect === "scanlines"
+    readonly property bool useRefraction: effect === "refraction"
     readonly property bool useSplit: effect === "chromatic"
     readonly property bool capture: useBlur || useSplit
 
@@ -28,6 +29,10 @@ Item {
     function requestWarpPaint() {
         if (warpCanvas.visible)
             warpCanvas.requestPaint();
+    }
+    function requestRefractionPaint() {
+        if (refractionCanvas.visible)
+            refractionCanvas.requestPaint();
     }
     function requestCloudsPaint() {
         if (cloudsCanvas.visible)
@@ -57,7 +62,7 @@ Item {
     Item {
         id: plate
         anchors.fill: parent
-        visible: !root.capture && !root.useWarp
+        visible: !root.capture && !root.useWarp && !root.useRefraction
 
         Rectangle {
             anchors.fill: parent
@@ -77,7 +82,10 @@ Item {
         source: root.imageSource
         visible: false
         asynchronous: true
-        onStatusChanged: root.requestWarpPaint()
+        onStatusChanged: {
+            root.requestWarpPaint();
+            root.requestRefractionPaint();
+        }
     }
 
     // Soft light clouds for frosted/clear: every blob is a radial gradient
@@ -173,20 +181,7 @@ Item {
                 ctx.globalCompositeOperation = "source-over";
             }
 
-            if (root.effect === "refraction") {
-                // Light bending through rippled glass: soft bright crests (screen) with dark
-                // troughs (multiply) displaced below — low peaks, wide falloffs.
-                const bands = 6;
-                for (let i = 0; i < bands; ++i) {
-                    const y = height * (0.08 + i * 0.15);
-                    const h = 34;
-                    const amp = 10 + root.amount * 16;
-                    const freq = 1.1 + i * 0.35;
-                    const phase = i * 1.7;
-                    wavyBand(y + h * 0.5, h * 0.7, amp, freq, phase + 0.9, "multiply", "20,22,34", 0.06 + root.amount * 0.14);
-                    wavyBand(y, h, amp, freq, phase, "screen", "255,255,255", 0.08 + root.amount * 0.22);
-                }
-            } else if (root.effect === "ripple") {
+            if (root.effect === "ripple") {
                 // Concentric soft rings: bright ring (screen) with a dark trough (multiply) just outside it.
                 const cx = width / 2;
                 const cy = height / 2;
@@ -228,6 +223,103 @@ Item {
             function onEffectChanged() { root.requestWarpPaint(); }
             function onFillColorChanged() { root.requestWarpPaint(); }
             function onImageModeChanged() { root.requestWarpPaint(); }
+        }
+    }
+
+    // Refraction: true geometric distortion of the wallpaper in 10px tiles,
+    // each sampled from a sinusoidally displaced source position, plus caustics
+    // at wave crests (bright) and troughs (dark) with red/cyan prismatic fringes.
+    // All gradients are soft (fade to zero alpha); no hard edges.
+    Canvas {
+        id: refractionCanvas
+        anchors.fill: parent
+        visible: root.useRefraction
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.clearRect(0, 0, width, height);
+
+            function waveValue(x, y) {
+                return Math.sin(x * 0.02 + y * 0.013 + 0.7)
+                    + Math.cos(x * 0.015 - y * 0.018 + 1.2);
+            }
+            function causticEllipse(cx, cy, rx, ry, rgb, peak, op) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.scale(rx, ry);
+                const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+                g.addColorStop(0, "rgba(" + rgb + "," + peak + ")");
+                g.addColorStop(0.55, "rgba(" + rgb + "," + (peak * 0.55) + ")");
+                g.addColorStop(1, "rgba(" + rgb + ",0)");
+                ctx.globalCompositeOperation = op;
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(0, 0, 1, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalCompositeOperation = "source-over";
+                ctx.restore();
+            }
+
+            ctx.fillStyle = root.cssColor(root.fillColor);
+            ctx.fillRect(0, 0, width, height);
+
+            if (root.imageMode && warpImage.status === Image.Ready && warpImage.implicitWidth > 0) {
+                const tile = 10;
+                const amp = root.amount * 18;
+                const scale = Math.max(width / warpImage.implicitWidth, height / warpImage.implicitHeight);
+                const dw = warpImage.implicitWidth * scale;
+                const dh = warpImage.implicitHeight * scale;
+                const ox = (width - dw) / 2;
+                const oy = (height - dh) / 2;
+                const srcRatioX = warpImage.implicitWidth / dw;
+                const srcRatioY = warpImage.implicitHeight / dh;
+                for (let y = 0; y < height; y += tile) {
+                    const h = Math.min(tile, height - y);
+                    for (let x = 0; x < width; x += tile) {
+                        const w = Math.min(tile, width - x);
+                        const cx = x + w / 2;
+                        const cy = y + h / 2;
+                        const dx = amp * Math.sin(cx * 0.02 + cy * 0.011 + 0.5);
+                        const dy = amp * Math.cos(cx * 0.013 + cy * 0.021 + 1.1);
+                        const srcX = (cx + dx - ox) * srcRatioX;
+                        const srcY = (cy + dy - oy) * srcRatioY;
+                        const srcW = w * srcRatioX;
+                        const srcH = h * srcRatioY;
+                        // Clamp so the source rect stays inside the image and the
+                        // destination tile is always fully filled.
+                        const clampedX = Math.max(0, Math.min(srcX, Math.max(0, warpImage.implicitWidth - srcW)));
+                        const clampedY = Math.max(0, Math.min(srcY, Math.max(0, warpImage.implicitHeight - srcH)));
+                        ctx.drawImage(warpImage, clampedX, clampedY, srcW, srcH, x, y, w, h);
+                    }
+                }
+            }
+
+            // Caustics + prismatic fringes on the same wave field used for
+            // displacement: crest peaks glow, troughs darken, fringes widen
+            // with strength. In fill-only mode this is what shows the distortion.
+            const cell = 48;
+            const fringe = 3 + root.amount * 7;
+            for (let cy = cell / 2; cy < height; cy += cell) {
+                for (let cx = cell / 2; cx < width; cx += cell) {
+                    const wave = waveValue(cx, cy);
+                    if (wave > 0.8) {
+                        causticEllipse(cx - fringe, cy, 16 + root.amount * 20, 9 + root.amount * 12, "255,80,140", 0.08 + root.amount * 0.12, "screen");
+                        causticEllipse(cx + fringe, cy, 16 + root.amount * 20, 9 + root.amount * 12, "80,220,255", 0.08 + root.amount * 0.12, "screen");
+                        causticEllipse(cx, cy, 24 + root.amount * 36, 13 + root.amount * 22, "255,240,210", 0.10 + root.amount * 0.26, "screen");
+                    } else if (wave < -0.8) {
+                        causticEllipse(cx, cy, 22 + root.amount * 30, 12 + root.amount * 18, "12,16,28", 0.10 + root.amount * 0.20, "multiply");
+                    }
+                }
+            }
+        }
+        onWidthChanged: root.requestRefractionPaint()
+        onHeightChanged: root.requestRefractionPaint()
+        onVisibleChanged: if (visible) root.requestRefractionPaint()
+        Connections {
+            target: root
+            function onAmountChanged() { root.requestRefractionPaint(); }
+            function onEffectChanged() { root.requestRefractionPaint(); }
+            function onFillColorChanged() { root.requestRefractionPaint(); }
+            function onImageModeChanged() { root.requestRefractionPaint(); }
         }
     }
 
