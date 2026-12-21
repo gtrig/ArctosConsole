@@ -206,6 +206,25 @@ Window {
             event.accepted = true;
             return;
         }
+        // Font size (Terminator Ctrl+Plus / Ctrl+Minus / Ctrl+0). Intercept
+        // before the pty sees the key; Ctrl+0 resets to the default size.
+        if ((event.modifiers & Qt.ControlModifier) && !(event.modifiers & Qt.ShiftModifier)) {
+            if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) {
+                settings.fontPixelSize = Math.min(40, settings.fontPixelSize + 1);
+                event.accepted = true;
+                return;
+            }
+            if (event.key === Qt.Key_Minus) {
+                settings.fontPixelSize = Math.max(8, settings.fontPixelSize - 1);
+                event.accepted = true;
+                return;
+            }
+            if (event.key === Qt.Key_0) {
+                settings.fontPixelSize = 14;
+                event.accepted = true;
+                return;
+            }
+        }
         const ctrlShift = (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier);
         if (ctrlShift && event.key === Qt.Key_C) {
             term.copySelection();
