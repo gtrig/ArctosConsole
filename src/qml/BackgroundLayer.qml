@@ -376,16 +376,13 @@ Item {
         visible: root.useSplit
     }
 
-    // Frosted glass: sinusoidal per-pixel distortion + diffusion.
-    // The wallpaper is drawn at native resolution, then rebuilt
-    // pixel by pixel: each output pixel samples the source at a
-    // position displaced by a low-frequency sinusoidal field plus a
-    // small high-frequency component (smooth, no tile seams).
-    // A 3-tap neighbourhood average diffuses the result. Bright/dark
-    // speckles and soft frost blobs give the sandy texture. The
-    // result is painted back with putImageData. Fill-only mode shows
-    // the same grain + blobs on the fill. Reuses warpImage; falls
-    // back gracefully if the image is not Ready.
+    // Frosted glass: sinusoidal tile distortion + diffusion.
+    // Following the web-recommended approach: a geometrically warped
+    // image, then a semi-transparent white veil and a fine grain
+    // texture (backdrop-filter: blur() + white overlay + noise).
+    // The warp is a low-frequency sinusoidal field sampled in 12px
+    // tiles (smooth, no tile seams); diffusion comes from the
+    // white veil + grain overlay, not per-pixel sampling.
     Canvas {
         id: frostedCanvas
         anchors.fill: parent
@@ -426,79 +423,59 @@ Item {
             ctx.fillRect(0, 0, width, height);
 
             if (root.imageMode && warpImage.status === Image.Ready && warpImage.implicitWidth > 0) {
+                const tile = 12;
+                const amp = 5 + root.amount * 8; // 5..13px
+                const high = root.amount * 4;
                 const scale = Math.max(width / warpImage.implicitWidth, height / warpImage.implicitHeight);
                 const dw = warpImage.implicitWidth * scale;
                 const dh = warpImage.implicitHeight * scale;
-                ctx.drawImage(warpImage, (width - dw) / 2, (height - dh) / 2, dw, dh);
-                const src = ctx.getImageData(0, 0, width, height);
-                const srcData = src.data;
-                const dest = ctx.createImageData(width, height);
-                const destData = dest.data;
-
-                const amp = 5 + root.amount * 8; // 5..13px
-                const high = root.amount * 4; // small high-frequency component
-                const grainDensity = 0.15 + root.amount * 0.15;
-                const grainStrength = 0.12 + root.amount * 0.15;
-                const veil = 0.45 + root.amount * 0.3;
-
-                function samplePixel(px, py) {
-                    const cx = Math.max(0, Math.min(width - 1, Math.round(px)));
-                    const cy = Math.max(0, Math.min(height - 1, Math.round(py)));
-                    const idx = (cy * width + cx) * 4;
-                    return [srcData[idx], srcData[idx + 1], srcData[idx + 2], srcData[idx + 3]];
-                }
-
-                for (let y = 0; y < height; ++y) {
-                    for (let x = 0; x < width; ++x) {
-                        const dx = amp * Math.sin(x * 0.007 + y * 0.005 + 0.4)
-                            + high * Math.sin(x * 0.03 + y * 0.02);
-                        const dy = amp * Math.cos(x * 0.006 + y * 0.009 + 1.1)
-                            + high * Math.cos(x * 0.04 + y * 0.03);
-                        // 3-tap diffusion: centre + right + lower, weighted.
-                        const p0 = samplePixel(x + dx, y + dy);
-                        const p1 = samplePixel(x + dx + 1, y + dy);
-                        const p2 = samplePixel(x + dx, y + dy + 1);
-                        let r = p0[0] * 0.6 + p1[0] * 0.2 + p2[0] * 0.2;
-                        let g = p0[1] * 0.6 + p1[1] * 0.2 + p2[1] * 0.2;
-                        let b = p0[2] * 0.6 + p1[2] * 0.2 + p2[2] * 0.2;
-                        let a = p0[3] * 0.6 + p1[3] * 0.2 + p2[3] * 0.2;
-
-                        // Sandy frost speckle.
-                        const gp = pseudo(x * 17, y * 19);
-                        if (gp < grainDensity) {
-                            const mix = grainStrength * (gp / grainDensity);
-                            if (gp < grainDensity * 0.7) {
-                                r = r + (255 - r) * mix;
-                                g = g + (255 - g) * mix;
-                                b = b + (255 - b) * mix;
-                            } else {
-                                r = r * (1 - mix);
-                                g = g * (1 - mix);
-                                b = b * (1 - mix);
-                            }
-                        }
-                        // Milky frost veil.
-                        r = r * (1 - veil) + 255 * veil;
-                        g = g * (1 - veil) + 255 * veil;
-                        b = b * (1 - veil) + 255 * veil;
-
-                        const idx = (y * width + x) * 4;
-                        destData[idx] = Math.round(r);
-                        destData[idx + 1] = Math.round(g);
-                        destData[idx + 2] = Math.round(b);
-                        destData[idx + 3] = Math.round(a);
+                const ox = (width - dw) / 2;
+                const oy = (height - dh) / 2;
+                const srcRatioX = warpImage.implicitWidth / dw;
+                const srcRatioY = warpImage.implicitHeight / dh;
+                for (let y = 0; y < height; y += tile) {
+                    const h = Math.min(tile, height - y);
+                    for (let x = 0; x < width; x += tile) {
+                        const w = Math.min(tile, width - x);
+                        const cx = x + w / 2;
+                        const cy = y + h / 2;
+                        const dx = amp * Math.sin(cx * 0.007 + cy * 0.005 + 0.4)
+                            + high * Math.sin(cx * 0.03 + cy * 0.02);
+                        const dy = amp * Math.cos(cx * 0.006 + cy * 0.009 + 1.1)
+                            + high * Math.cos(cx * 0.04 + cy * 0.03);
+                        const srcX = (cx + dx - ox) * srcRatioX;
+                        const srcY = (cy + dy - oy) * srcRatioY;
+                        const srcW = w * srcRatioX;
+                        const srcH = h * srcRatioY;
+                        const clampedX = Math.max(0, Math.min(srcX, Math.max(0, warpImage.implicitWidth - srcW)));
+                        const clampedY = Math.max(0, Math.min(srcY, Math.max(0, warpImage.implicitHeight - srcH)));
+                        ctx.drawImage(warpImage, clampedX, clampedY, srcW, srcH, x, y, w, h);
                     }
                 }
-                ctx.putImageData(dest, 0, 0);
             }
 
+            // Milky frost veil: uniform white diffusion over warped image.
+            ctx.fillStyle = "rgba(255,255,255," + (0.45 + root.amount * 0.3) + ")";
+            ctx.fillRect(0, 0, width, height);
             // Brightening overlay: frosted glass is bright, not dark.
             ctx.fillStyle = "rgba(255,255,255," + (0.12 + root.amount * 0.12) + ")";
             ctx.fillRect(0, 0, width, height);
 
-            // Frost texture overlay (both image and fill-only): soft
-            // frost blobs + fine 1px speckles, giving the granular
-            // surface of frosted glass without destroying the image.
+            // Fine frost grain: dense 1px white/black speckles.
+            const density = 0.15 + root.amount * 0.15;
+            const grainAlpha = 0.1 + root.amount * 0.12;
+            for (let y = 0; y < height; y += 2) {
+                for (let x = 0; x < width; x += 2) {
+                    if (pseudo(x * 17, y * 19) > density)
+                        continue;
+                    ctx.fillStyle = pseudo(x * 13, y * 17) < 0.5
+                        ? "rgba(255,255,255," + grainAlpha + ")"
+                        : "rgba(0,0,0," + grainAlpha + ")";
+                    ctx.fillRect(x, y, 1, 1);
+                }
+            }
+
+            // Soft frost blobs: milky haze patches.
             const hazePeak = 0.06 + root.amount * 0.1;
             frostBlob(width * 0.18, height * 0.12, width * 0.30, height * 0.20, hazePeak);
             frostBlob(width * 0.62, height * 0.08, width * 0.34, height * 0.16, hazePeak);
@@ -506,18 +483,8 @@ Item {
             frostBlob(width * 0.30, height * 0.55, width * 0.32, height * 0.24, hazePeak);
             frostBlob(width * 0.78, height * 0.72, width * 0.28, height * 0.30, hazePeak);
             frostBlob(width * 0.12, height * 0.85, width * 0.26, height * 0.18, hazePeak);
-            const density = 0.15 + root.amount * 0.15;
-            const grainAlpha = 0.1 + root.amount * 0.12;
-            for (let y = 0; y < height; y += 2) {
-                for (let x = 0; x < width; x += 2) {
-                    if (pseudo(x * 17, y * 19) > density)
-                        continue;
-                    ctx.fillStyle = "rgba(255,255,255," + grainAlpha + ")";
-                    ctx.fillRect(x, y, 1, 1);
-                }
-            }
 
-            // Soft diffusion vignette: gentle darkening toward the edges.
+            // Soft diffusion vignette.
             const radius = Math.sqrt(width * width + height * height) * 0.52;
             const vg = ctx.createRadialGradient(width / 2, height / 2, radius * 0.18, width / 2, height / 2, radius);
             vg.addColorStop(0, "rgba(0,0,0,0)");
@@ -525,8 +492,7 @@ Item {
             ctx.fillStyle = vg;
             ctx.fillRect(0, 0, width, height);
 
-            // Edge frost: bright diffused rim only — no dark outer band.
-            // Gradients fade to zero — no hard border line.
+            // Edge frost: bright diffused rim only.
             const frostBand = 12 + root.amount * 28;
             edgeBand(0, 0, width, frostBand, 0, 0, 0, frostBand, "255,255,255", 0.12 + root.amount * 0.20);
             edgeBand(0, height - frostBand, width, frostBand, 0, height, 0, height - frostBand, "255,255,255", 0.12 + root.amount * 0.20);
