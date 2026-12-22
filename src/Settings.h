@@ -60,6 +60,9 @@ class Settings : public QObject {
     Q_PROPERTY(bool logging READ logging WRITE setLogging NOTIFY settingsChanged)
     Q_PROPERTY(QColor foreground READ foreground WRITE setForeground NOTIFY settingsChanged)
     Q_PROPERTY(QColor background READ background WRITE setBackground NOTIFY settingsChanged)
+    Q_PROPERTY(QColor windowBorderColor READ windowBorderColor WRITE setWindowBorderColor NOTIFY settingsChanged)
+    Q_PROPERTY(int windowBorderWidth READ windowBorderWidth WRITE setWindowBorderWidth NOTIFY settingsChanged)
+    Q_PROPERTY(bool windowBorderEnabled READ windowBorderEnabled WRITE setWindowBorderEnabled NOTIFY settingsChanged)
 public:
     explicit Settings(QObject *parent = nullptr);
 
@@ -113,6 +116,9 @@ public:
     bool logging() const;
     QColor foreground() const;
     QColor background() const;
+    QColor windowBorderColor() const;
+    int windowBorderWidth() const;
+    bool windowBorderEnabled() const;
 
     void setFontFamily(const QString &family);
     void setFontPixelSize(int size);
@@ -163,6 +169,9 @@ public:
     void setLogging(bool enabled);
     void setForeground(const QColor &color);
     void setBackground(const QColor &color);
+    void setWindowBorderColor(const QColor &color);
+    void setWindowBorderWidth(int width);
+    void setWindowBorderEnabled(bool enabled);
 
     QFont font() const;
     static void loadBundledFonts();
@@ -229,4 +238,7 @@ private:
     bool m_logging = false;
     QColor m_foreground{255, 255, 255};
     QColor m_background{26, 27, 38};
+    QColor m_windowBorderColor{49, 50, 68};
+    int m_windowBorderWidth = 1;
+    bool m_windowBorderEnabled = true;
 };

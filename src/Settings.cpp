@@ -187,6 +187,9 @@ Settings::Settings(QObject *parent)
     m_logging = settings.value(QStringLiteral("logging"), false).toBool();
     m_foreground = settings.value(QStringLiteral("foreground"), QColor(255, 255, 255)).value<QColor>();
     m_background = settings.value(QStringLiteral("background"), QColor(26, 27, 38)).value<QColor>();
+    m_windowBorderColor = settings.value(QStringLiteral("windowBorderColor"), QColor(49, 50, 68)).value<QColor>();
+    m_windowBorderWidth = qBound(0, settings.value(QStringLiteral("windowBorderWidth"), m_windowBorderWidth).toInt(), 8);
+    m_windowBorderEnabled = settings.value(QStringLiteral("windowBorderEnabled"), m_windowBorderEnabled).toBool();
 }
 
 QString Settings::fontFamily() const { return m_fontFamily; }
@@ -238,6 +241,9 @@ bool Settings::dividerDoubleClickEnabled() const { return m_dividerDoubleClickEn
 bool Settings::logging() const { return m_logging; }
 QColor Settings::foreground() const { return m_foreground; }
 QColor Settings::background() const { return m_background; }
+QColor Settings::windowBorderColor() const { return m_windowBorderColor; }
+int Settings::windowBorderWidth() const { return m_windowBorderWidth; }
+bool Settings::windowBorderEnabled() const { return m_windowBorderEnabled; }
 
 void Settings::setFontFamily(const QString &family)
 {
@@ -755,6 +761,34 @@ void Settings::setBackground(const QColor &color)
         return;
     m_background = color;
     store().setValue(QStringLiteral("background"), color);
+    emit settingsChanged();
+}
+
+void Settings::setWindowBorderColor(const QColor &color)
+{
+    if (m_windowBorderColor == color)
+        return;
+    m_windowBorderColor = color;
+    store().setValue(QStringLiteral("windowBorderColor"), color);
+    emit settingsChanged();
+}
+
+void Settings::setWindowBorderWidth(int width)
+{
+    width = qBound(0, width, 8);
+    if (m_windowBorderWidth == width)
+        return;
+    m_windowBorderWidth = width;
+    store().setValue(QStringLiteral("windowBorderWidth"), m_windowBorderWidth);
+    emit settingsChanged();
+}
+
+void Settings::setWindowBorderEnabled(bool enabled)
+{
+    if (m_windowBorderEnabled == enabled)
+        return;
+    m_windowBorderEnabled = enabled;
+    store().setValue(QStringLiteral("windowBorderEnabled"), m_windowBorderEnabled);
     emit settingsChanged();
 }
 

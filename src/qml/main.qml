@@ -344,6 +344,17 @@ Window {
             backgroundOpacity: settings.backgroundOpacity
         }
 
+        // Outer window border. Transparent fill so clicks pass through to
+        // the content below; the border itself is drawn over the drawer
+        // edge so it stays visible above the background and terminal area.
+        Rectangle {
+            anchors.fill: parent
+            z: 3
+            color: "transparent"
+            border.color: settings.windowBorderColor
+            border.width: settings.windowBorderEnabled ? settings.windowBorderWidth : 0
+        }
+
         SessionManager { id: sessions }
 
     component PaneTree: Item {

@@ -257,12 +257,18 @@ Rectangle {
     }
 
     function pickerColor() {
-        return page.pickerTarget === "foreground" ? settings.foreground : settings.background;
+        if (page.pickerTarget === "foreground")
+            return settings.foreground;
+        if (page.pickerTarget === "windowBorder")
+            return settings.windowBorderColor;
+        return settings.background;
     }
 
     function setPickerColor(color) {
         if (page.pickerTarget === "foreground")
             settings.foreground = color;
+        else if (page.pickerTarget === "windowBorder")
+            settings.windowBorderColor = color;
         else
             settings.background = color;
     }
@@ -718,7 +724,7 @@ Rectangle {
                         Layout.fillWidth: true
                         Layout.leftMargin: page.labelWidth + 10
                         spacing: 8
-                        visible: page.pickingColor && ((page.pickerTarget === "background" && settings.backgroundMode === "color") || page.pickerTarget === "foreground")
+                        visible: page.pickingColor && ((page.pickerTarget === "background" && settings.backgroundMode === "color") || page.pickerTarget === "foreground" || page.pickerTarget === "windowBorder")
 
                         Rectangle {
                             id: svPad
@@ -1023,6 +1029,97 @@ Rectangle {
                                 }
                             }
                         }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        Text {
+                            text: "Window border"
+                            color: "#c0caf5"
+                            Layout.preferredWidth: page.labelWidth
+                            horizontalAlignment: Text.AlignRight
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        CheckBox {
+                            text: "Enabled"
+                            checked: settings.windowBorderEnabled
+                            Layout.preferredWidth: 120
+                            Layout.minimumHeight: 34
+                            onClicked: settings.windowBorderEnabled = checked
+                        }
+                        SpinBox {
+                            Layout.preferredWidth: 80
+                            Layout.minimumHeight: 34
+                            from: 0
+                            to: 8
+                            stepSize: 1
+                            value: settings.windowBorderWidth
+                            onValueModified: settings.windowBorderWidth = value
+                        }
+                        Rectangle {
+                            id: windowBorderSwatch
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                            radius: 4
+                            color: settings.windowBorderColor
+                            border.color: page.pickingColor && page.pickerTarget === "windowBorder" ? "#7aa2f7" : "#c0caf5"
+                            border.width: 1
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    page.pickerTarget = "windowBorder";
+                                    page.pickingColor = !page.pickingColor;
+                                    if (page.pickingColor)
+                                        page.syncPickerFromSettings();
+                                }
+                            }
+                        }
+                        Rectangle {
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                            radius: 4
+                            color: "#313244"
+                            border.color: settings.windowBorderColor === "#313244" ? "#c0caf5" : "#313244"
+                            border.width: 1
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    settings.windowBorderColor = "#313244";
+                                    if (page.pickingColor && page.pickerTarget === "windowBorder")
+                                        page.syncPickerFromSettings();
+                                }
+                            }
+                        }
+                        Rectangle {
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                            radius: 4
+                            color: "#7aa2f7"
+                            border.color: settings.windowBorderColor === "#7aa2f7" ? "#c0caf5" : "#313244"
+                            border.width: 1
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    settings.windowBorderColor = "#7aa2f7";
+                                    if (page.pickingColor && page.pickerTarget === "windowBorder")
+                                        page.syncPickerFromSettings();
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: "Border drawn around the drawer window. Width 0 hides it even when enabled."
+                        color: "#565f89"
+                        font.pixelSize: 11
+                        Layout.fillWidth: true
+                        Layout.leftMargin: page.labelWidth + 10
+                        wrapMode: Text.Wrap
                     }
                 }
             }
