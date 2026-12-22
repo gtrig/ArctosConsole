@@ -80,6 +80,7 @@ private:
     void setCursorVisible(bool visible);
     void scheduleRefresh();
     void flushRefresh();
+    void resetScrollToBottom();
 
     enum ScanState { ScanText, ScanEsc, ScanOsc, ScanTitle, ScanTitleEnd };
     QColor colorOf(const VTermColor &c) const;

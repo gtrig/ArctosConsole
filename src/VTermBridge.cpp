@@ -424,18 +424,33 @@ void VTermBridge::sendKey(int key, int mods, const QString &text)
         }
     }
     if (mods & Qt::ControlModifier && key >= Qt::Key_A && key <= Qt::Key_Z) {
+        resetScrollToBottom();
         const char c = char(key - Qt::Key_A + 1);
         m_pty->write(&c, 1);
         return;
     }
     if (!seq.isEmpty()) {
+        resetScrollToBottom();
         const QByteArray utf8 = seq.toUtf8();
         m_pty->write(utf8.constData(), utf8.size());
     }
 }
 
+void VTermBridge::resetScrollToBottom()
+{
+    if (m_scrollOffset == 0)
+        return;
+    m_scrollOffset = 0;
+    emit scrollChanged();
+    emit screenChanged();
+}
+
 void VTermBridge::writeText(const QString &text)
 {
+    // Typing while scrolled up must snap the view to the bottom so the
+    // cursor is visible; otherwise input appears in history and the
+    // cursor is hidden behind scrollOffset.
+    resetScrollToBottom();
     const QByteArray utf8 = text.toUtf8();
     m_pty->write(utf8.constData(), utf8.size());
 }
