@@ -184,8 +184,9 @@ Window {
             return;
         }
         // Tab navigation / creation / closing (default Shift+Left/Right,
-        // Ctrl+T / Ctrl+W). Intercept before the pty sees the escape sequence
-        // or the Ctrl+T/W history/word-delete semantics.
+        // Ctrl+T / Ctrl+Shift+W). Ctrl+W closes the active pane (see
+        // closePaneShortcut below). Intercept before the pty sees the
+        // escape sequence or the Ctrl+T/W history/word-delete semantics.
         if (settings.shortcutMatches(event.key, event.modifiers, settings.tabLeftShortcut)) {
             sessions.moveTab("left");
             event.accepted = true;

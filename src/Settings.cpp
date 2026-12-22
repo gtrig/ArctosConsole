@@ -158,6 +158,15 @@ Settings::Settings(QObject *parent)
     m_copyInsertShortcut = settings.value(QStringLiteral("copyInsertShortcut"), m_copyInsertShortcut).toString();
     m_newTabShiftShortcut = settings.value(QStringLiteral("newTabShiftShortcut"), m_newTabShiftShortcut).toString();
     m_closePaneShortcut = settings.value(QStringLiteral("closePaneShortcut"), m_closePaneShortcut).toString();
+    // Migrate the old defaults: Ctrl+W was bound to closeTab and
+    // Ctrl+Shift+W to closePane. Ctrl+W should close the active pane,
+    // so swap the two stored values when they are the old pair.
+    if (m_closeTabShortcut == QLatin1String("Ctrl+W") && m_closePaneShortcut == QLatin1String("Ctrl+Shift+W")) {
+        m_closeTabShortcut = QLatin1String("Ctrl+Shift+W");
+        m_closePaneShortcut = QLatin1String("Ctrl+W");
+        settings.setValue(QStringLiteral("closeTabShortcut"), m_closeTabShortcut);
+        settings.setValue(QStringLiteral("closePaneShortcut"), m_closePaneShortcut);
+    }
     m_splitVerticalShortcut = settings.value(QStringLiteral("splitVerticalShortcut"), m_splitVerticalShortcut).toString();
     m_splitHorizontalShortcut = settings.value(QStringLiteral("splitHorizontalShortcut"), m_splitHorizontalShortcut).toString();
     m_nextPaneShortcut = settings.value(QStringLiteral("nextPaneShortcut"), m_nextPaneShortcut).toString();
@@ -495,7 +504,7 @@ void Settings::setNewTabShortcut(const QString &shortcut)
 
 void Settings::setCloseTabShortcut(const QString &shortcut)
 {
-    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+W"));
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+W"));
     if (m_closeTabShortcut == next)
         return;
     m_closeTabShortcut = next;
@@ -575,7 +584,7 @@ void Settings::setNewTabShiftShortcut(const QString &shortcut)
 
 void Settings::setClosePaneShortcut(const QString &shortcut)
 {
-    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+Shift+W"));
+    const QString next = normalizeShortcut(shortcut, QStringLiteral("Ctrl+W"));
     if (m_closePaneShortcut == next)
         return;
     m_closePaneShortcut = next;

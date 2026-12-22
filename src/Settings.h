@@ -202,7 +202,7 @@ private:
     QString m_tabLeftShortcut = QStringLiteral("Shift+Left");
     QString m_tabRightShortcut = QStringLiteral("Shift+Right");
     QString m_newTabShortcut = QStringLiteral("Ctrl+T");
-    QString m_closeTabShortcut = QStringLiteral("Ctrl+W");
+    QString m_closeTabShortcut = QStringLiteral("Ctrl+Shift+W");
     QString m_tabPageUpShortcut = QStringLiteral("Ctrl+PgUp");
     QString m_tabPageDownShortcut = QStringLiteral("Ctrl+PgDn");
     QString m_copyShortcut = QStringLiteral("Ctrl+Shift+C");
@@ -210,7 +210,7 @@ private:
     QString m_pasteInsertShortcut = QStringLiteral("Shift+Insert");
     QString m_copyInsertShortcut = QStringLiteral("Ctrl+Insert");
     QString m_newTabShiftShortcut = QStringLiteral("Ctrl+Shift+T");
-    QString m_closePaneShortcut = QStringLiteral("Ctrl+Shift+W");
+    QString m_closePaneShortcut = QStringLiteral("Ctrl+W");
     QString m_splitVerticalShortcut = QStringLiteral("Ctrl+Shift+E");
     QString m_splitHorizontalShortcut = QStringLiteral("Ctrl+Shift+O");
     QString m_nextPaneShortcut = QStringLiteral("Ctrl+Shift+N");
