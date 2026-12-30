@@ -319,6 +319,7 @@ Window {
                 && event.key !== Qt.Key_Alt && event.key !== Qt.Key_Meta)
             term.clearSelection();
         bridge.sendKey(event.key, event.modifiers, event.text);
+        event.accepted = true;
     }
 
     Item {

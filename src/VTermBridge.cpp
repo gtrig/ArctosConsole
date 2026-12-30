@@ -380,58 +380,97 @@ QColor VTermBridge::colorOf(const VTermColor &c) const
 
 void VTermBridge::sendKey(int key, int mods, const QString &text)
 {
-    // Bare modifier presses carry a space as their text; never send it to the pty.
+    // Bare modifier presses carry no terminal input; never send them to the pty.
     if (key == Qt::Key_Shift || key == Qt::Key_Control || key == Qt::Key_Alt
             || key == Qt::Key_Meta || key == Qt::Key_AltGr)
         return;
 
-    QString seq;
+    int modBits = VTERM_MOD_NONE;
+    if (mods & Qt::ShiftModifier)
+        modBits |= VTERM_MOD_SHIFT;
+    if (mods & Qt::AltModifier)
+        modBits |= VTERM_MOD_ALT;
+    if (mods & Qt::ControlModifier)
+        modBits |= VTERM_MOD_CTRL;
+    const auto vtMod = static_cast<VTermModifier>(modBits);
+
+    VTermKey vtKey = VTERM_KEY_NONE;
     switch (key) {
-    case Qt::Key_Return: seq = QStringLiteral("\r"); break;
-    case Qt::Key_Back: seq = QStringLiteral("\x7f"); break;
-    case Qt::Key_Tab: seq = QStringLiteral("\t"); break;
-    case Qt::Key_Escape: seq = QStringLiteral("\x1b"); break;
-    case Qt::Key_Up: seq = QStringLiteral("\x1b[A"); break;
-    case Qt::Key_Down: seq = QStringLiteral("\x1b[B"); break;
-    case Qt::Key_Left: seq = QStringLiteral("\x1b[D"); break;
-    case Qt::Key_Right: seq = QStringLiteral("\x1b[C"); break;
-    // Home / End: CSI H and CSI F are not bound by zsh/bash (bell only).
-    // Ctrl+A / Ctrl+E are the readline bindings for beginning/end of the
-    // current command line in both Emacs and Vi modes.
-    case Qt::Key_Home:
-        if (Log::enabled())
-            qDebug() << "sendKey: Home -> Ctrl+A";
-        seq = QStringLiteral("\x01");
-        break;
-    case Qt::Key_End:
-        if (Log::enabled())
-            qDebug() << "sendKey: End -> Ctrl+E";
-        seq = QStringLiteral("\x05");
-        break;
-    default: break;
-    }
-    if (seq.isEmpty()) {
-        // The event text is authoritative: it already accounts for shift and
-        // caps-lock (QChar(key) alone would always yield the uppercase symbol).
-        if (!text.isEmpty())
-            seq = text;
-        else {
-            QChar ch(key);
-            if (ch.isLetter() && !(mods & Qt::ShiftModifier))
-                ch = ch.toLower();
-            if (ch.isPrint())
-                seq = QString(ch);
-        }
-    }
-    if (mods & Qt::ControlModifier && key >= Qt::Key_A && key <= Qt::Key_Z) {
+    case Qt::Key_Return:
+    case Qt::Key_Enter:     vtKey = VTERM_KEY_ENTER; break;
+    case Qt::Key_Tab:       vtKey = VTERM_KEY_TAB; break;
+    case Qt::Key_Backtab:
         resetScrollToBottom();
-        const char c = char(key - Qt::Key_A + 1);
-        m_pty->write(&c, 1);
+        vterm_keyboard_key(m_vt, VTERM_KEY_TAB, static_cast<VTermModifier>(modBits | VTERM_MOD_SHIFT));
+        drainOutput();
+        return;
+    case Qt::Key_Backspace:
+    case Qt::Key_Back:
+        if ((mods & Qt::ControlModifier) && !(mods & Qt::AltModifier)) {
+            resetScrollToBottom();
+            const char c = '\x08';
+            m_pty->write(&c, 1);
+            return;
+        }
+        vtKey = VTERM_KEY_BACKSPACE;
+        break;
+    case Qt::Key_Escape:    vtKey = VTERM_KEY_ESCAPE; break;
+    case Qt::Key_Up:        vtKey = VTERM_KEY_UP; break;
+    case Qt::Key_Down:      vtKey = VTERM_KEY_DOWN; break;
+    case Qt::Key_Left:      vtKey = VTERM_KEY_LEFT; break;
+    case Qt::Key_Right:     vtKey = VTERM_KEY_RIGHT; break;
+    case Qt::Key_Insert:    vtKey = VTERM_KEY_INS; break;
+    case Qt::Key_Delete:    vtKey = VTERM_KEY_DEL; break;
+    case Qt::Key_Home:      vtKey = VTERM_KEY_HOME; break;
+    case Qt::Key_End:       vtKey = VTERM_KEY_END; break;
+    case Qt::Key_PageUp:    vtKey = VTERM_KEY_PAGEUP; break;
+    case Qt::Key_PageDown:  vtKey = VTERM_KEY_PAGEDOWN; break;
+    default:
+        if (key >= Qt::Key_F1 && key <= Qt::Key_F12)
+            vtKey = static_cast<VTermKey>(VTERM_KEY_FUNCTION_0 + (key - Qt::Key_F1 + 1));
+        break;
+    }
+
+    if (vtKey != VTERM_KEY_NONE) {
+        resetScrollToBottom();
+        vterm_keyboard_key(m_vt, vtKey, vtMod);
+        drainOutput();
         return;
     }
-    if (!seq.isEmpty()) {
+
+    if (mods & Qt::ControlModifier) {
+        char ctrl = -1;
+        if (key >= Qt::Key_A && key <= Qt::Key_Z)
+            ctrl = char(key - Qt::Key_A + 1);
+        else if (key == Qt::Key_Space || key == Qt::Key_At || key == Qt::Key_2)
+            ctrl = '\x00';
+        else if (key == Qt::Key_BracketLeft)
+            ctrl = '\x1b';
+        else if (key == Qt::Key_Backslash)
+            ctrl = '\x1c';
+        else if (key == Qt::Key_BracketRight)
+            ctrl = '\x1d';
+        else if (key == Qt::Key_AsciiCircum || key == Qt::Key_6)
+            ctrl = '\x1e';
+        else if (key == Qt::Key_Underscore || key == Qt::Key_Minus)
+            ctrl = '\x1f';
+
+        if (ctrl != -1) {
+            resetScrollToBottom();
+            if (mods & Qt::AltModifier) {
+                const char esc = '\x1b';
+                m_pty->write(&esc, 1);
+            }
+            m_pty->write(&ctrl, 1);
+            return;
+        }
+    }
+
+    if (!text.isEmpty()) {
         resetScrollToBottom();
-        const QByteArray utf8 = seq.toUtf8();
+        QByteArray utf8 = text.toUtf8();
+        if (mods & Qt::AltModifier)
+            utf8.prepend('\x1b');
         m_pty->write(utf8.constData(), utf8.size());
     }
 }
