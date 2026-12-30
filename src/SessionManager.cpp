@@ -606,25 +606,37 @@ void SessionManager::moveFocus(const QString &direction, bool wrap)
     }
 }
 
+int SessionManager::equalizeSplitGroup(Node *node, const QString &orientation, bool *changed)
+{
+    if (!node || !node->split || node->orientation != orientation)
+        return 1;
+    const int w1 = equalizeSplitGroup(node->first, orientation, changed);
+    const int w2 = equalizeSplitGroup(node->second, orientation, changed);
+    const qreal next = qreal(w1) / qreal(w1 + w2);
+    if (qAbs(node->ratio - next) > 0.001) {
+        node->ratio = next;
+        *changed = true;
+    }
+    return w1 + w2;
+}
+
 void SessionManager::toggleSplitRatio(int splitId)
 {
     for (Tab &tab : m_tabs) {
         Node *node = findNode(tab.root, splitId);
         if (!node || !node->split)
             continue;
-        if (isDescendant(node->first, tab.focusedId)) {
-            const qreal next = node->ratio >= 0.85 ? 0.5 : 0.85;
-            if (qAbs(node->ratio - next) > 0.001) {
-                node->ratio = next;
-                emit sessionsChanged();
-            }
-        } else if (isDescendant(node->second, tab.focusedId)) {
-            const qreal next = node->ratio <= 0.15 ? 0.5 : 0.15;
-            if (qAbs(node->ratio - next) > 0.001) {
-                node->ratio = next;
-                emit sessionsChanged();
-            }
+        const QString orientation = node->orientation;
+        Node *groupRoot = node;
+        while (Node *parent = findParent(tab.root, groupRoot->id)) {
+            if (!parent->split || parent->orientation != orientation)
+                break;
+            groupRoot = parent;
         }
+        bool changed = false;
+        equalizeSplitGroup(groupRoot, orientation, &changed);
+        if (changed)
+            emit sessionsChanged();
         return;
     }
 }

@@ -457,9 +457,8 @@ Window {
                     splitPane.dragMoved = false;
                 }
                 onDoubleClicked: {
-                    // Double-click auto-sizes the split in the direction of
-                    // the focused pane: expand it to the max, or collapse back
-                    // to 50/50 when already expanded. Disabled via Settings.
+                    // Double-click equalizes all cells in the row or column
+                    // along the separator's orientation. Disabled via Settings.
                     if (settings.dividerDoubleClickEnabled && splitPane.node)
                         sessions.toggleSplitRatio(splitPane.node.id);
                 }

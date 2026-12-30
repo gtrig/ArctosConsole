@@ -55,9 +55,8 @@ public:
     // top-to-bottom order: "next" moves to the next leaf, "previous" to
     // the previous one, wrapping around. No-op on a single-leaf tab.
     Q_INVOKABLE void cyclePane(const QString &direction);
-    // Double-click divider behaviour: toggle the split so the pane on the
-    // side holding the focused leaf expands to the maximum (0.85 / 0.15),
-    // collapsing back to 0.5 when already expanded.
+    // Double-click divider behaviour: equalize all cells in the contiguous
+    // row (vertical splits) or column (horizontal splits) containing splitId.
     Q_INVOKABLE void toggleSplitRatio(int splitId);
     // Nudge the parent split of the focused leaf by ±0.05 in the given
     // direction ("left", "right", "up", "down"): left/up shrink the first
@@ -109,6 +108,7 @@ private:
     void collectLeavesWithRect(Node *node, qreal x0, qreal y0, qreal x1, qreal y1,
                                QVector<LeafRect> *out) const;
     bool isDescendant(Node *node, int id) const;
+    int equalizeSplitGroup(Node *node, const QString &orientation, bool *changed);
     Tab *currentTab();
     const Tab *currentTab() const;
 
